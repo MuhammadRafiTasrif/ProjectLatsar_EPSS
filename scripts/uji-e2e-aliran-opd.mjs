@@ -198,8 +198,8 @@ await uji('file berekstensi .xlsx tapi bukan Excel ditolak', async () => {
   await harus(tok.distan, 'validasi', { body: { ...ctxDistan(), path } }, 415);
 });
 
-await uji('periode yang ditutup menolak unggahan', async () => {
-  await harus(tok.dinkes, 'siapkan-unggah', { body: { aliranId: layanan.id, tahun: 2025, namaFile: 'a.xlsx', ukuran: 100 } }, 409);
+await uji('pengiriman tidak dibatasi waktu: tahun lalu tetap bisa diunggah', async () => {
+  await harus(tok.dinkes, 'siapkan-unggah', { body: { aliranId: layanan.id, tahun: 2025, namaFile: 'a.xlsx', ukuran: 100 } });
 });
 
 console.log("Pemisahan tampilan antar OPD");

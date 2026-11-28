@@ -1,25 +1,21 @@
 import React, { useState } from 'react';
-import { Building2, FileSpreadsheet } from 'lucide-react';
+import { Building2, CircleHelp, FileSpreadsheet } from 'lucide-react';
 import { api, aturPengguna } from '../services/aliranOpdApi';
 import { Galat, Kosong, Memuat, triwulanSekarang, useMuat } from '../components/aliranOpd/Bersama';
 import DaftarAliran from '../components/aliranOpd/DaftarAliran';
 import UnggahModal from '../components/aliranOpd/UnggahModal';
-import TabelData from '../components/aliranOpd/TabelData';
+import DetailAliran from '../components/aliranOpd/DetailAliran';
 import StatusPengiriman from '../components/aliranOpd/StatusPengiriman';
 import RiwayatUnggahan from '../components/aliranOpd/RiwayatUnggahan';
 import KelolaAliran from '../components/aliranOpd/KelolaAliran';
-import KelolaPeriode from '../components/aliranOpd/KelolaPeriode';
 import LogAudit from '../components/aliranOpd/LogAudit';
-import UnggahLangsung from '../components/aliranOpd/UnggahLangsung';
+import PanduanPakai from '../components/aliranOpd/PanduanPakai';
 
 const TAB = [
-  { id: 'aliran', label: 'Kirim Data', ket: 'Pilih data yang ingin dikirim, unduh templatenya, lalu unggah file yang sudah diisi.' },
-  { id: 'tabel', label: 'Lihat Tabel', ket: 'Lihat isi data yang sudah terkirim dalam bentuk tabel, lalu ekspor ke Excel atau CSV bila perlu.' },
+  { id: 'aliran', label: 'Data', ket: 'Data dikelompokkan per instansi. Klik salah satu data untuk melihat tabelnya dan memperbaruinya.' },
   { id: 'status', label: 'Status Kiriman', ket: 'Lihat data mana yang sudah dikirim, belum dikirim, perlu diperbaiki, atau sudah diverifikasi BPS.' },
   { id: 'riwayat', label: 'Riwayat', ket: 'Semua file yang pernah dikirim, termasuk versi lama yang sudah digantikan.' },
-  { id: 'langsung', label: 'Unggah Tanpa Template', ket: 'Kirim file Excel apa adanya bila datanya belum punya template. Isinya ditampilkan sebagai tabel tanpa diperiksa.' },
   { id: 'kelola', label: 'Atur Template', admin: true, ket: 'Buat atau ubah template: kolom, variabel, waktu, dan instansi yang wajib mengisi.' },
-  { id: 'periode', label: 'Atur Periode', admin: true, ket: 'Buka atau tutup pengiriman untuk tiap triwulan dan tahun, serta atur batas kirim.' },
   { id: 'audit', label: 'Catatan Aktivitas', admin: true, ket: 'Siapa mengunggah, mengubah, menghapus, atau mengekspor data, dan kapan.' }
 ];
 
@@ -95,7 +91,7 @@ function Kepala({ children }) {
         <h2 className="adopd-judul-halaman">
           <FileSpreadsheet size={22} aria-hidden="true" /> Aliran Data OPD
         </h2>
-        <p>Unduh template, isi di Excel, lalu unggah kembali. Isian diperiksa otomatis sebelum disimpan.</p>
+        <p>Lihat dan perbarui data yang dikirim instansi ke BPS.</p>
       </div>
       {children && <div className="page-header-actions">{children}</div>}
     </div>
@@ -107,8 +103,10 @@ function Konten({ pengguna, onGantiOpd }) {
   const [tab, setTab] = useState('aliran');
   const [filter, setFilter] = useState({ jenis: '', tahun: new Date().getFullYear(), triwulan: triwulanSekarang() });
   const [unggah, setUnggah] = useState(null);
-  const [aliranTabel, setAliranTabel] = useState('');
+  const [dibuka, setDibuka] = useState('');
+  const [opdDibuka, setOpdDibuka] = useState('');
   const [versiDaftar, setVersiDaftar] = useState(0);
+  const [panduan, setPanduan] = useState(false);
 
   const ref = useMuat(() => api.referensi(), []);
   const daftar = useMuat(
@@ -122,6 +120,13 @@ function Konten({ pengguna, onGantiOpd }) {
   };
 
   const tabTerlihat = TAB.filter((t) => !t.admin || admin);
+  const bukaData = (aliranId, opdId = '') => {
+    setDibuka(aliranId);
+    setOpdDibuka(opdId || '');
+    setTab('aliran');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const aliranDibuka = dibuka ? (daftar.data || []).find((a) => a.id === dibuka) : null;
 
   return (
     <>
@@ -130,6 +135,9 @@ function Konten({ pengguna, onGantiOpd }) {
           <strong>{pengguna.nama}</strong>
           <span>{admin ? 'Admin BPS' : `Operator ${pengguna.opdNama || ''}`}</span>
         </span>
+        <button type="button" className="btn btn-secondary" onClick={() => setPanduan(true)}>
+          <CircleHelp size={16} aria-hidden="true" /> Cara Pakai
+        </button>
         {onGantiOpd && (
           <button type="button" className="btn btn-secondary" onClick={onGantiOpd}>
             <Building2 size={16} aria-hidden="true" /> Ganti OPD
@@ -152,7 +160,7 @@ function Konten({ pengguna, onGantiOpd }) {
                     aria-selected={tab === t.id}
                     aria-controls="adopd-panel-tab"
                     className={`segmented-tab-btn ${tab === t.id ? 'active' : ''}`}
-                    onClick={() => setTab(t.id)}
+                    onClick={() => { setTab(t.id); if (t.id === 'aliran') setDibuka(''); }}
                   >
                     {t.label}
                   </button>
@@ -162,34 +170,33 @@ function Konten({ pengguna, onGantiOpd }) {
           ))}
         </div>
       </div>
-      <p className="adopd-tab-ket">{TAB.find((t) => t.id === tab)?.ket}</p>
+      {!(tab === 'aliran' && aliranDibuka) && <p className="adopd-tab-ket">{TAB.find((t) => t.id === tab)?.ket}</p>}
 
       {ref.galat && <Galat galat={ref.galat} onUlang={ref.muatUlang} />}
-      {ref.memuat && !ref.data && <Memuat teks="Menyiapkan referensi OPD dan periode..." />}
+      {ref.memuat && !ref.data && <Memuat teks="Memuat..." />}
 
       {ref.data && (
         <div role="tabpanel" id="adopd-panel-tab" aria-labelledby={`adopd-tab-${tab}`}>
-          {tab === 'aliran' && (
+          {tab === 'aliran' && !aliranDibuka && (
             <DaftarAliran
               pengguna={pengguna}
               referensi={ref.data}
               filter={filter}
               setFilter={setFilter}
               daftar={daftar}
-              onUnggah={(a) => setUnggah({ aliranId: a.id, tahun: filter.tahun, triwulan: filter.triwulan })}
-              onLihatData={(a) => {
-                setAliranTabel(a.id);
-                setTab('tabel');
-              }}
+              onBuka={bukaData}
             />
           )}
-          {tab === 'tabel' && (
-            <TabelData
+          {tab === 'aliran' && aliranDibuka && (
+            <DetailAliran
               pengguna={pengguna}
               referensi={ref.data}
-              daftarAliran={daftar.data || []}
-              aliranAwal={aliranTabel}
-              tahunAwal={filter.tahun}
+              aliran={aliranDibuka}
+              opdId={opdDibuka}
+              filter={filter}
+              versi={versiDaftar}
+              onKembali={() => setDibuka('')}
+              onPerbarui={() => setUnggah({ aliranId: aliranDibuka.id, opdId: opdDibuka, tahun: filter.tahun, triwulan: filter.triwulan })}
             />
           )}
           {tab === 'status' && (
@@ -198,19 +205,16 @@ function Konten({ pengguna, onGantiOpd }) {
               referensi={ref.data}
               daftarAliran={daftar.data || []}
               tahunAwal={filter.tahun}
-              onLihatData={(aliranId) => {
-                setAliranTabel(aliranId);
-                setTab('tabel');
-              }}
+              onLihatData={bukaData}
             />
           )}
           {tab === 'riwayat' && <RiwayatUnggahan pengguna={pengguna} referensi={ref.data} daftarAliran={daftar.data || []} />}
-          {tab === 'langsung' && <UnggahLangsung pengguna={pengguna} referensi={ref.data} />}
           {tab === 'kelola' && admin && <KelolaAliran referensi={ref.data} onBerubah={muatUlangSemua} />}
-          {tab === 'periode' && admin && <KelolaPeriode referensi={ref.data} onBerubah={muatUlangSemua} />}
           {tab === 'audit' && admin && <LogAudit />}
         </div>
       )}
+
+      {panduan && <PanduanPakai admin={admin} onTutup={() => setPanduan(false)} />}
 
       {unggah && ref.data && (
         <UnggahModal
@@ -222,8 +226,7 @@ function Konten({ pengguna, onGantiOpd }) {
           onTersimpan={() => setVersiDaftar((v) => v + 1)}
           onLihatData={(aliranId) => {
             setUnggah(null);
-            setAliranTabel(aliranId);
-            setTab('tabel');
+            bukaData(aliranId);
           }}
         />
       )}

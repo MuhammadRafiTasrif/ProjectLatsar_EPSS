@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { ArrowDown, ArrowUp, ClipboardPaste, Plus, X } from 'lucide-react';
-import TabelMatriks from './TabelMatriks';
 
 const idBaru = () => Math.random().toString(36).slice(2);
 
@@ -58,7 +57,6 @@ export default function EditorMatriks({ nilai, ubah }) {
   const ubahRincian = (teks) => set({
     rincian: teks.split('\n').map((label, i) => ({ ...(m.rincian[i] || {}), label }))
   });
-  const tahun = new Date().getFullYear();
   const adaKelompok = m.variabel.some((v) => v.kelompok?.trim());
   const rincianTerisi = m.rincian.filter((r) => r.label.trim()).length;
 
@@ -218,13 +216,6 @@ export default function EditorMatriks({ nilai, ubah }) {
         )}
       </fieldset>
 
-      <fieldset className="adopd-fieldset">
-        <legend>Pratinjau tabel {tahun}</legend>
-        <p className="adopd-teks-redup">Template Excel yang diunduh OPD memakai susunan ini. Sel abu-abu dihitung otomatis.</p>
-        {m.variabel.some((v) => v.label.trim())
-          ? <TabelMatriks matriks={matriksKeServer(m)} tahun={tahun} padat judul="Pratinjau struktur tabel" />
-          : <p className="adopd-teks-redup">Isi minimal satu variabel untuk melihat pratinjau.</p>}
-      </fieldset>
     </>
   );
 }

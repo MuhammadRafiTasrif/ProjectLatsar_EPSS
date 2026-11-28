@@ -62,7 +62,7 @@ Tidak perlu mengubah kode.
 2. Isi kode (misalnya `KOPERASI-THN`), nama, periode, dan centang OPD yang wajib mengisi.
 3. Tambahkan kolom. Untuk tiap kolom tentukan label, tipe (teks, angka, bilangan bulat, persen, tanggal, pilihan), wajib atau tidak, batas nilai, dan daftar pilihan bila tipenya pilihan. Centang **Kunci unik** pada kolom yang kombinasinya tidak boleh berulang, dan **Tampilkan total** pada kolom angka yang perlu dijumlahkan.
 4. Simpan. Template langsung bisa diunduh OPD.
-5. Pastikan periodenya ada dan berstatus dibuka di tab **Periode**. Tombol "Buat periode" membuat TW I sampai IV dan tahunan untuk satu tahun, dengan status awal ditutup.
+5. Periode (TW I sampai IV dan tahunan) dibuat otomatis saat pertama dipakai. Pengiriman tidak dibatasi waktu, jadi OPD bisa mengirim atau memperbarui data kapan saja.
 
 Mengubah kode, label, tipe, aturan, atau urutan kolom menaikkan versi template. File dari template versi lama akan ditolak dengan pesan agar OPD mengunduh template baru. Mengubah deskripsi, contoh, atau keterangan tidak menaikkan versi.
 

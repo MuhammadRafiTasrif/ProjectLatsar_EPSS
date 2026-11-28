@@ -11,7 +11,7 @@ export default function UnggahModal({ pengguna, referensi, daftarAliran, awal, o
   const admin = pengguna.peran === 'admin';
   const [form, setForm] = useState(() => ({
     aliranId: awal.aliranId || daftarAliran[0]?.id || '',
-    opdId: '',
+    opdId: awal.opdId || '',
     tahun: awal.tahun || new Date().getFullYear(),
     triwulan: awal.triwulan || 1
   }));
@@ -391,7 +391,7 @@ export default function UnggahModal({ pengguna, referensi, daftarAliran, awal, o
           <div className="adopd-modal-aksi">
             <button type="button" className="btn btn-secondary" onClick={onTutup}>Tutup</button>
             <button type="button" className="btn btn-primary" onClick={() => onLihatData(form.aliranId)}>
-              <Table2 size={16} aria-hidden="true" /> Lihat Tabel
+              <Table2 size={16} aria-hidden="true" /> Lihat Tabelnya
             </button>
           </div>
         </>

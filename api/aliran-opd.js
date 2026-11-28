@@ -12,8 +12,6 @@ const METODE = {
   simpan: 'POST',
   'batal-unggah': 'POST',
   'ubah-status': 'POST',
-  'buat-periode': 'POST',
-  'simpan-periode': 'POST',
   'siapkan-unggah-langsung': 'POST',
   'simpan-unggah-langsung': 'POST',
   'hapus-unggah-langsung': 'POST'

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { CheckCircle2, Download, Loader2, MessageSquareWarning, RotateCcw, Table2, LayoutGrid } from 'lucide-react';
 import Modal from '../Modal';
 import { api } from '../../services/aliranOpdApi';
-import { BadgeStatus, Galat, Kosong, Memuat, fmtTanggal, fmtWaktu, useMuat } from './Bersama';
+import { BadgeStatus, Galat, Kosong, Memuat, fmtWaktu, useMuat } from './Bersama';
 
 const URUTAN_STATUS = ['Belum Mengirim', 'Sudah Mengirim', 'Perlu Perbaikan', 'Terverifikasi'];
 
@@ -58,7 +58,7 @@ export default function StatusPengiriman({ pengguna, referensi, daftarAliran, ta
             <section key={a.id} className="adopd-panel adopd-panel-tabel" aria-labelledby={`st-${a.id}`}>
               <div className="adopd-panel-kepala">
                 <div>
-                  <h3 id={`st-${a.id}`}><span className="adopd-kode">{a.kode}</span> {a.nama}</h3>
+                  <h3 id={`st-${a.id}`}>{a.nama}</h3>
                   <p className="adopd-teks-redup">{a.periode === 'tahunan' ? 'Tahunan' : 'Triwulanan'}</p>
                 </div>
                 <button type="button" className="btn btn-secondary adopd-btn-kecil" onClick={() => onLihatData(a.id)}>
@@ -66,7 +66,7 @@ export default function StatusPengiriman({ pengguna, referensi, daftarAliran, ta
                 </button>
               </div>
               {a.kolomPeriode.length === 0 ? (
-                <p className="adopd-teks-redup">Periode {a.periode} untuk tahun {tahun} belum dibuat.{admin ? ' Buat di tab Atur Periode.' : ''}</p>
+                <p className="adopd-teks-redup">Belum ada kiriman untuk tahun {tahun}.</p>
               ) : (
                 <div className="table-responsive">
                   <table className="custom-table adopd-tabel-rapat adopd-tabel-status">
@@ -76,7 +76,6 @@ export default function StatusPengiriman({ pengguna, referensi, daftarAliran, ta
                         {a.kolomPeriode.map((p) => (
                           <th scope="col" key={p.id}>
                             {p.nama}
-                            <span className="adopd-th-sub">{p.status === 'buka' ? 'Dibuka' : 'Ditutup'}{p.tenggat ? ` · ${fmtTanggal(p.tenggat)}` : ''}</span>
                           </th>
                         ))}
                       </tr>

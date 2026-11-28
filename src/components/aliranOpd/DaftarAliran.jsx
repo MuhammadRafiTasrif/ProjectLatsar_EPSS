@@ -1,264 +1,221 @@
 import React, { useState } from 'react';
-import { Download, FileSpreadsheet, Loader2, Search, Table2, Upload, X } from 'lucide-react';
+import { Building2, ChevronDown, ChevronRight, FileSpreadsheet, FolderUp, Paperclip, Search, X } from 'lucide-react';
 import { api } from '../../services/aliranOpdApi';
-import { BadgeStatus, Galat, Kosong, Memuat, NAMA_TW, fmtTanggal, fmtWaktu } from './Bersama';
+import { BadgeStatus, Galat, Kosong, Memuat, NAMA_TW, fmtWaktu, useMuat } from './Bersama';
+import { FormUnggah, KonfirmasiHapus, Penampil } from './UnggahLangsung';
 
-const KUNCI_PANDUAN = 'simponitas_adopd_panduan_tutup';
-
-const bacaPanduanTutup = () => {
-  try { return localStorage.getItem(KUNCI_PANDUAN) === '1'; } catch { return false; }
-};
-
-function Panduan({ onTutup }) {
-  return (
-    <section className="adopd-panel adopd-panduan" aria-labelledby="adopd-panduan-judul">
-      <div className="adopd-panduan-kepala">
-        <h3 id="adopd-panduan-judul">Cara mengirim data</h3>
-        <button type="button" className="adopd-tautan" onClick={onTutup}>Sembunyikan panduan</button>
-      </div>
-      <ol className="adopd-panduan-langkah">
-        <li>
-          <span className="adopd-panduan-nomor" aria-hidden="true">1</span>
-          <div>
-            <strong>Unduh template</strong>
-            <p>Cari data yang ingin dikirim di daftar bawah, lalu tekan <em>Unduh Template</em>. File Excel akan tersimpan di komputer Anda.</p>
-          </div>
-        </li>
-        <li>
-          <span className="adopd-panduan-nomor" aria-hidden="true">2</span>
-          <div>
-            <strong>Isi di Excel</strong>
-            <p>Buka file, isi angka atau data pada sheet <em>Data</em>, lalu simpan. Jangan mengubah judul kolom atau nama sheet.</p>
-          </div>
-        </li>
-        <li>
-          <span className="adopd-panduan-nomor" aria-hidden="true">3</span>
-          <div>
-            <strong>Unggah dan periksa</strong>
-            <p>Tekan <em>Unggah File</em> pada data yang sama. Sistem langsung menunjukkan baris yang salah, atau pratinjau bila sudah benar.</p>
-          </div>
-        </li>
-      </ol>
-      <p className="adopd-teks-redup">Data Anda tidak punya template? Pakai tab <em>Unggah Tanpa Template</em>.</p>
-    </section>
-  );
-}
-
-const keteranganJadwal = (a) => {
-  if (a.bentuk === 'matriks') return 'Satu file per tahun, perbarui dan unggah ulang setiap ada data baru';
+export const keteranganJadwal = (a) => {
+  if (a.bentuk === 'matriks') return 'Satu file per tahun';
   return a.periode === 'tahunan' ? 'Dikirim setahun sekali' : 'Dikirim setiap triwulan';
 };
 
-export default function DaftarAliran({ pengguna, referensi, filter, setFilter, daftar, onUnggah, onLihatData }) {
+const cocok = (kata, ...teks) => !kata || teks.some((t) => t && String(t).toLowerCase().includes(kata));
+
+// Daftar data dikelompokkan per instansi. Isinya data bertemplate dan file yang diunggah tanpa template.
+export default function DaftarAliran({ pengguna, referensi, filter, setFilter, daftar, onBuka }) {
   const admin = pengguna.peran === 'admin';
-  const [mengunduh, setMengunduh] = useState(null);
-  const [galatUnduh, setGalatUnduh] = useState('');
   const [cari, setCari] = useState('');
   const [instansi, setInstansi] = useState('');
-  const [panduanTutup, setPanduanTutup] = useState(bacaPanduanTutup);
+  const [terbuka, setTerbuka] = useState(() => new Set(admin ? [] : [pengguna.opdId]));
+  const [versiLangsung, setVersiLangsung] = useState(0);
+  const [form, setForm] = useState(false);
+  const [lihat, setLihat] = useState(null);
+  const [hapus, setHapus] = useState(null);
+  const [pesan, setPesan] = useState('');
 
-  const namaOpd = new Map(referensi.opd.map((o) => [o.id, o.nama]));
-  const semua = daftar.data || [];
-  const kataCari = cari.trim().toLowerCase();
-  const terlihat = semua
-    .filter((a) => !filter.jenis || a.periode === filter.jenis)
-    .filter((a) => !instansi || a.opdIds.includes(instansi))
-    .filter((a) => !kataCari || [a.nama, a.kode, a.deskripsi, ...a.opdIds.map((id) => namaOpd.get(id))]
-      .some((t) => t && t.toLowerCase().includes(kataCari)));
-  const instansiTerpakai = referensi.opd.filter((o) => semua.some((a) => a.opdIds.includes(o.id)));
+  const langsung = useMuat(() => api.daftarLangsung({ semua: '1' }), [versiLangsung]);
+  const semuaAliran = daftar.data || [];
+  const semuaLangsung = langsung.data?.daftar || [];
+  const kata = cari.trim().toLowerCase();
   const tahunPilihan = [...new Set([...referensi.tahun, new Date().getFullYear()])].sort((a, b) => b - a);
-  const adaFilter = Boolean(kataCari || filter.jenis || instansi);
+  const adaTriwulanan = semuaAliran.some((a) => a.periode === 'triwulanan');
 
-  const tutupPanduan = () => {
-    setPanduanTutup(true);
-    try { localStorage.setItem(KUNCI_PANDUAN, '1'); } catch { /* cukup untuk sesi ini */ }
-  };
-  const resetFilter = () => {
-    setCari('');
-    setInstansi('');
-    setFilter((f) => ({ ...f, jenis: '' }));
-  };
+  // Susun kelompok per instansi, urut sesuai Daftar OPD.
+  const kelompok = referensi.opd
+    .filter((o) => (admin ? !instansi || o.id === instansi : o.id === pengguna.opdId))
+    .map((o) => {
+      const namaCocok = cocok(kata, o.nama);
+      const aliran = semuaAliran.filter((a) => a.opdIds.includes(o.id) && (namaCocok || cocok(kata, a.nama, a.deskripsi)));
+      const berkas = semuaLangsung.filter((u) => u.opdId === o.id && (namaCocok || cocok(kata, u.judul, u.namaFile, u.keterangan)));
+      return { opd: o, aliran, berkas };
+    })
+    .filter((k) => k.aliran.length + k.berkas.length > 0);
 
-  const unduh = async (a) => {
-    setGalatUnduh('');
-    setMengunduh(a.id);
-    try {
-      await api.unduhTemplate(a.id, a.bentuk === 'matriks' ? filter.tahun : undefined);
-    } catch (e) {
-      setGalatUnduh(`Template ${a.nama} gagal diunduh: ${e.message}`);
-    } finally {
-      setMengunduh(null);
-    }
-  };
+  const jumlahTotal = kelompok.reduce((n, k) => n + k.aliran.length + k.berkas.length, 0);
+  const sedangCari = Boolean(kata);
+  const isTerbuka = (id) => sedangCari || kelompok.length === 1 || terbuka.has(id);
+  const semuaTerbuka = kelompok.every((k) => isTerbuka(k.opd.id));
+
+  const alihkan = (id) => setTerbuka((s) => {
+    const n = new Set(s);
+    if (n.has(id)) n.delete(id); else n.add(id);
+    return n;
+  });
+  const alihkanSemua = () => setTerbuka(semuaTerbuka ? new Set() : new Set(kelompok.map((k) => k.opd.id)));
+  const resetFilter = () => { setCari(''); setInstansi(''); };
+
+  const memuatAwal = (daftar.memuat && !daftar.data) || (langsung.memuat && !langsung.data);
 
   return (
     <div className="adopd-tumpuk">
-      {panduanTutup ? (
-        <button type="button" className="adopd-tautan adopd-tampilkan-panduan" onClick={() => setPanduanTutup(false)}>
-          Lihat lagi cara mengirim data
-        </button>
-      ) : (
-        <Panduan onTutup={tutupPanduan} />
-      )}
-
       <div className="adopd-panel adopd-saring">
-        <div className="adopd-cari adopd-cari-besar">
-          <Search size={18} aria-hidden="true" />
-          <input
-            type="search"
-            className="form-input"
-            placeholder={admin ? 'Cari nama data, kode, atau instansi' : 'Cari nama data atau kode'}
-            aria-label="Cari data"
-            value={cari}
-            onChange={(e) => setCari(e.target.value)}
-          />
-          {cari && (
-            <button type="button" className="adopd-cari-hapus" onClick={() => setCari('')} aria-label="Hapus pencarian">
-              <X size={16} aria-hidden="true" />
-            </button>
-          )}
-        </div>
-        <div className="adopd-saring-pilihan">
-          <div className="adopd-saring-item">
-            <label htmlFor="adopd-f-tahun">Tahun laporan</label>
-            <select id="adopd-f-tahun" className="form-select" value={filter.tahun}
-              onChange={(e) => setFilter((f) => ({ ...f, tahun: Number(e.target.value) }))}>
-              {tahunPilihan.map((t) => <option key={t} value={t}>{t}</option>)}
-            </select>
+        <div className="adopd-saring-satu">
+          <div className="adopd-cari adopd-cari-besar">
+            <Search size={18} aria-hidden="true" />
+            <input
+              type="search"
+              className="form-input"
+              placeholder={admin ? 'Cari nama data atau instansi' : 'Cari nama data'}
+              aria-label="Cari data"
+              value={cari}
+              onChange={(e) => setCari(e.target.value)}
+            />
+            {cari && (
+              <button type="button" className="adopd-cari-hapus" onClick={() => setCari('')} aria-label="Hapus pencarian">
+                <X size={16} aria-hidden="true" />
+              </button>
+            )}
           </div>
-          <div className="adopd-saring-item">
-            <label htmlFor="adopd-f-tw">Triwulan</label>
-            <select id="adopd-f-tw" className="form-select" value={filter.triwulan}
+          <select className="form-select" aria-label="Tahun" value={filter.tahun}
+            onChange={(e) => setFilter((f) => ({ ...f, tahun: Number(e.target.value) }))}>
+            {tahunPilihan.map((t) => <option key={t} value={t}>Tahun {t}</option>)}
+          </select>
+          {adaTriwulanan && (
+            <select className="form-select" aria-label="Triwulan" value={filter.triwulan}
               onChange={(e) => setFilter((f) => ({ ...f, triwulan: Number(e.target.value) }))}>
               {NAMA_TW.map((n, i) => <option key={n} value={i + 1}>{n}</option>)}
             </select>
-          </div>
-          <div className="adopd-saring-item">
-            <label htmlFor="adopd-f-jenis">Jadwal kirim</label>
-            <select id="adopd-f-jenis" className="form-select" value={filter.jenis}
-              onChange={(e) => setFilter((f) => ({ ...f, jenis: e.target.value }))}>
-              <option value="">Semua</option>
-              <option value="triwulanan">Setiap triwulan</option>
-              <option value="tahunan">Setahun sekali</option>
+          )}
+          {admin && (
+            <select className="form-select" aria-label="Instansi" value={instansi} onChange={(e) => setInstansi(e.target.value)}>
+              <option value="">Semua instansi</option>
+              {referensi.opd.filter((o) => semuaAliran.some((a) => a.opdIds.includes(o.id)) || semuaLangsung.some((u) => u.opdId === o.id))
+                .map((o) => <option key={o.id} value={o.id}>{o.nama}</option>)}
             </select>
-          </div>
-          {admin && instansiTerpakai.length > 1 && (
-            <div className="adopd-saring-item adopd-saring-lebar">
-              <label htmlFor="adopd-f-instansi">Instansi</label>
-              <select id="adopd-f-instansi" className="form-select" value={instansi} onChange={(e) => setInstansi(e.target.value)}>
-                <option value="">Semua instansi</option>
-                {instansiTerpakai.map((o) => <option key={o.id} value={o.id}>{o.nama}</option>)}
-              </select>
-            </div>
           )}
         </div>
-        <p className="adopd-teks-redup adopd-saring-catatan">
-          Triwulan hanya berlaku untuk data yang dikirim setiap triwulan. Data tahunan memakai tahun laporan saja.
-        </p>
       </div>
 
-      {daftar.data && semua.length > 0 && (
-        <div className="adopd-hitungan" aria-live="polite">
-          <span>
-            {adaFilter ? `${terlihat.length} dari ${semua.length} data` : `${semua.length} data`}
-            {admin ? '' : ` untuk ${pengguna.opdNama}`}
-          </span>
-          {adaFilter && <button type="button" className="adopd-tautan" onClick={resetFilter}>Tampilkan semua</button>}
-        </div>
-      )}
+      <div className="adopd-hitungan adopd-hitungan-aksi">
+        <span aria-live="polite">
+          {memuatAwal ? 'Memuat...' : `${jumlahTotal} data${admin ? ` dari ${kelompok.length} instansi` : ''}`}
+          {(sedangCari || instansi) && (
+            <> · <button type="button" className="adopd-tautan" onClick={resetFilter}>Tampilkan semua</button></>
+          )}
+        </span>
+        <span className="adopd-hitungan-tombol">
+          {admin && kelompok.length > 1 && !sedangCari && (
+            <button type="button" className="adopd-tautan" onClick={alihkanSemua}>{semuaTerbuka ? 'Tutup semua' : 'Buka semua'}</button>
+          )}
+          <button type="button" className="btn btn-secondary" onClick={() => { setPesan(''); setForm(true); }}>
+            <FolderUp size={16} aria-hidden="true" /> Unggah File Tanpa Template
+          </button>
+        </span>
+      </div>
 
-      {galatUnduh && <div className="adopd-alert adopd-alert-galat" role="alert">{galatUnduh}</div>}
+      {pesan && <div className="adopd-alert adopd-alert-sukses" role="status">{pesan}</div>}
       {daftar.galat && <Galat galat={daftar.galat} onUlang={daftar.muatUlang} />}
-      {daftar.memuat && !daftar.data && <Memuat teks="Memuat daftar data..." />}
-      {daftar.data && terlihat.length === 0 && (
+      {langsung.galat && <Galat galat={langsung.galat} onUlang={langsung.muatUlang} />}
+      {memuatAwal && <Memuat teks="Memuat daftar data..." />}
+
+      {!memuatAwal && kelompok.length === 0 && (
         <div className="adopd-panel">
           <Kosong
-            ikon={adaFilter ? Search : FileSpreadsheet}
-            judul={!semua.length ? 'Belum ada data yang perlu dikirim' : kataCari ? `Tidak ada data yang cocok dengan "${cari.trim()}"` : 'Tidak ada data untuk pilihan ini'}
-            deskripsi={!semua.length
-              ? (admin ? 'Buat template baru di tab Atur Template.' : 'Instansi Anda belum ditugaskan mengirim data. Hubungi admin BPS bila ini keliru.')
-              : 'Periksa ejaan, atau hapus pencarian dan pilihan untuk melihat semua data.'}
+            ikon={sedangCari ? Search : FileSpreadsheet}
+            judul={sedangCari ? `Tidak ada data yang cocok dengan "${cari.trim()}"` : 'Belum ada data'}
+            deskripsi={sedangCari
+              ? 'Periksa ejaan, atau hapus pencarian untuk melihat semua data.'
+              : admin ? 'Buat template di tab Atur Template, atau unggah file tanpa template.' : 'Instansi Anda belum ditugaskan mengirim data. Anda tetap bisa mengunggah file tanpa template.'}
           >
-            {adaFilter && <button type="button" className="btn btn-secondary" onClick={resetFilter}>Tampilkan semua data</button>}
+            {(sedangCari || instansi) && <button type="button" className="btn btn-secondary" onClick={resetFilter}>Tampilkan semua data</button>}
           </Kosong>
         </div>
       )}
 
-      {terlihat.length > 0 && (
-        <ul className="adopd-aliran-daftar" aria-busy={daftar.memuat}>
-          {terlihat.map((a) => {
-            const p = a.periodeTerpilih;
-            const bisaUnggah = p && p.status === 'buka';
-            const namaPeriodeDipilih = a.periode === 'tahunan' ? `tahun ${filter.tahun}` : `${NAMA_TW[filter.triwulan - 1]} ${filter.tahun}`;
-            const alasan = !p
-              ? `Pengiriman untuk ${namaPeriodeDipilih} belum dibuka oleh BPS.`
-              : p.status !== 'buka' ? `Pengiriman untuk ${p.nama} sudah ditutup. Hubungi BPS bila masih perlu mengirim.` : '';
-            const instansiAliran = a.opdIds.map((id) => namaOpd.get(id)).filter(Boolean);
-            return (
-              <li key={a.id} className="adopd-aliran-item">
-                <div className="adopd-aliran-utama">
-                  <h3 className="adopd-aliran-nama">{a.nama}</h3>
-                  {a.deskripsi && <p className="adopd-aliran-desk">{a.deskripsi}</p>}
-                  <p className="adopd-meta">
-                    {keteranganJadwal(a)}
-                    {p?.tenggat && p.status === 'buka' && <> · <strong>Batas kirim {fmtTanggal(p.tenggat)}</strong></>}
-                  </p>
-                  <p className="adopd-meta">
-                    {admin && instansiAliran.length > 0 && <>{instansiAliran.join(', ')} · </>}
-                    Kode {a.kode}
-                  </p>
-                </div>
-
-                <div className="adopd-aliran-status">
-                  {!admin && a.statusOpd && (
-                    <>
-                      <span className="adopd-teks-redup">Status {p ? p.nama : namaPeriodeDipilih}</span>
-                      <BadgeStatus status={a.statusOpd.status} />
-                      {a.statusOpd.versi && (
-                        <span className="adopd-teks-redup">Terakhir dikirim {fmtWaktu(a.statusOpd.diunggahPada)}</span>
-                      )}
-                    </>
-                  )}
-                  {admin && a.rekap && p && (
-                    <div className="adopd-rekap">
-                      <span className="adopd-teks-redup">{p.nama}</span>
-                      <span><strong>{a.rekap.terkirim}</strong> dari {a.rekap.jumlahOpd} instansi sudah mengirim</span>
-                      <span className="adopd-bar" aria-hidden="true">
-                        <span style={{ width: `${a.rekap.jumlahOpd ? (a.rekap.terkirim / a.rekap.jumlahOpd) * 100 : 0}%` }} />
-                      </span>
-                      {(a.rekap.terverifikasi > 0 || a.rekap.perluPerbaikan > 0) && (
-                        <span className="adopd-teks-redup">
-                          {a.rekap.terverifikasi} terverifikasi, {a.rekap.perluPerbaikan} perlu perbaikan
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                {!admin && a.statusOpd?.status === 'Perlu Perbaikan' && a.statusOpd.catatan && (
-                  <div className="adopd-alert adopd-alert-peringatan adopd-aliran-catatan">
-                    <div><strong>BPS meminta perbaikan:</strong> {a.statusOpd.catatan} Perbaiki file lalu unggah ulang.</div>
-                  </div>
+      {kelompok.map(({ opd, aliran, berkas }) => {
+        const buka = isTerbuka(opd.id);
+        const perluPerbaikan = !admin && aliran.filter((a) => a.statusOpd?.status === 'Perlu Perbaikan').length;
+        const idIsi = `adopd-grup-${opd.id}`;
+        return (
+          <section key={opd.id} className={`adopd-grup ${buka ? 'adopd-grup-buka' : ''}`}>
+            <h3 className="adopd-grup-judul">
+              <button type="button" className="adopd-grup-tombol" aria-expanded={buka} aria-controls={idIsi}
+                onClick={() => alihkan(opd.id)} disabled={sedangCari || kelompok.length === 1}>
+                <Building2 size={18} aria-hidden="true" />
+                <span className="adopd-grup-nama">{opd.nama}</span>
+                <span className="adopd-grup-hitung">
+                  {aliran.length > 0 && `${aliran.length} data`}
+                  {aliran.length > 0 && berkas.length > 0 && ' · '}
+                  {berkas.length > 0 && `${berkas.length} tanpa template`}
+                </span>
+                {perluPerbaikan > 0 && <span className="adopd-grup-tanda">{perluPerbaikan} perlu perbaikan</span>}
+                {!(sedangCari || kelompok.length === 1) && (
+                  <ChevronDown size={18} className="adopd-grup-panah" aria-hidden="true" />
                 )}
+              </button>
+            </h3>
 
-                <div className="adopd-aliran-aksi">
-                  <button type="button" className="btn btn-secondary" onClick={() => unduh(a)} disabled={mengunduh === a.id}>
-                    {mengunduh === a.id ? <Loader2 size={16} className="kompromin-spin" aria-hidden="true" /> : <Download size={16} aria-hidden="true" />}
-                    1. Unduh Template
-                  </button>
-                  <button type="button" className="btn btn-primary" onClick={() => onUnggah(a)} disabled={!bisaUnggah}
-                    aria-describedby={!bisaUnggah ? `alasan-${a.id}` : undefined}>
-                    <Upload size={16} aria-hidden="true" /> 2. Unggah File
-                  </button>
-                  <button type="button" className="adopd-tautan adopd-tautan-aksi" onClick={() => onLihatData(a)}>
-                    <Table2 size={15} aria-hidden="true" /> Lihat tabel yang sudah terkirim
-                  </button>
-                </div>
-                {!bisaUnggah && <p id={`alasan-${a.id}`} className="adopd-teks-redup adopd-aliran-alasan">{alasan}</p>}
-              </li>
-            );
-          })}
-        </ul>
+            {buka && (
+              <ul id={idIsi} className="adopd-kartu-daftar">
+                {aliran.map((a) => {
+                  const st = a.statusOpd;
+                  const perbaikan = !admin && st?.status === 'Perlu Perbaikan';
+                  return (
+                    <li key={a.id}>
+                      <button type="button" className={`adopd-kartu ${perbaikan ? 'adopd-kartu-perbaikan' : ''}`} onClick={() => onBuka(a.id, opd.id)}>
+                        <span className="adopd-kartu-ikon" aria-hidden="true"><FileSpreadsheet size={20} /></span>
+                        <span className="adopd-kartu-isi">
+                          <span className="adopd-kartu-nama">{a.nama}</span>
+                          <span className="adopd-kartu-sub">{keteranganJadwal(a)}</span>
+                          {!admin && st && (
+                            <span className="adopd-kartu-status">
+                              <BadgeStatus status={st.status} kecil />
+                              {st.versi && <span className="adopd-kartu-sub">Terakhir dikirim {fmtWaktu(st.diunggahPada)}</span>}
+                            </span>
+                          )}
+                        </span>
+                        <ChevronRight size={18} className="adopd-kartu-panah" aria-hidden="true" />
+                      </button>
+                    </li>
+                  );
+                })}
+                {berkas.map((u) => (
+                  <li key={u.id}>
+                    <button type="button" className="adopd-kartu adopd-kartu-berkas" onClick={() => setLihat(u)}>
+                      <span className="adopd-kartu-ikon" aria-hidden="true"><Paperclip size={20} /></span>
+                      <span className="adopd-kartu-isi">
+                        <span className="adopd-kartu-nama">{u.judul}</span>
+                        <span className="adopd-kartu-sub">{[u.periodeLabel, u.tahun].filter(Boolean).join(' ') || 'Tanpa periode'}</span>
+                        <span className="adopd-kartu-status">
+                          <span className="adopd-label-berkas">Tanpa template</span>
+                          <span className="adopd-kartu-sub">Diunggah {fmtWaktu(u.diunggahPada)}</span>
+                        </span>
+                      </span>
+                      <ChevronRight size={18} className="adopd-kartu-panah" aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        );
+      })}
+
+      {form && (
+        <FormUnggah
+          pengguna={pengguna}
+          referensi={referensi}
+          tahunPilihan={tahunPilihan}
+          onTutup={() => setForm(false)}
+          onSelesai={(judul) => { setForm(false); setPesan(`"${judul}" tersimpan.`); setVersiLangsung((v) => v + 1); }}
+        />
+      )}
+      {lihat && (
+        <Penampil unggahan={lihat} onTutup={() => setLihat(null)} onHapus={() => { setHapus(lihat); setLihat(null); }} />
+      )}
+      {hapus && (
+        <KonfirmasiHapus unggahan={hapus} onTutup={() => setHapus(null)}
+          onSelesai={() => { setPesan(`"${hapus.judul}" dihapus.`); setHapus(null); setVersiLangsung((v) => v + 1); }} />
       )}
     </div>
   );

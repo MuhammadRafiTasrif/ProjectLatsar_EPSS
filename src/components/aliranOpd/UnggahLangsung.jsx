@@ -35,7 +35,7 @@ export default function UnggahLangsung({ pengguna, referensi }) {
           <h3>Unggah file Excel tanpa template</h3>
           <p className="adopd-teks-redup">
             Untuk data yang belum punya template: unggah file .xlsx apa adanya. Setiap sheet ditampilkan sebagai tabel
-            dan file asli tetap bisa diunduh. Isinya tidak divalidasi dan tidak ikut dijumlahkan di Lihat Tabel.
+            dan file asli tetap bisa diunduh. Isinya tidak divalidasi dan tidak ikut dijumlahkan di tabel data.
           </p>
         </div>
         <button type="button" className="btn btn-primary" onClick={() => { setPesan(''); setForm(true); }}>
@@ -132,7 +132,7 @@ export default function UnggahLangsung({ pengguna, referensi }) {
   );
 }
 
-function FormUnggah({ pengguna, referensi, tahunPilihan, onTutup, onSelesai }) {
+export function FormUnggah({ pengguna, referensi, tahunPilihan, onTutup, onSelesai }) {
   const admin = pengguna.peran === 'admin';
   const [isi, setIsi] = useState({ opdId: admin ? '' : pengguna.opdId, judul: '', keterangan: '', tahun: new Date().getFullYear(), periodeLabel: '' });
   const [file, setFile] = useState(null);
@@ -230,7 +230,7 @@ function FormUnggah({ pengguna, referensi, tahunPilihan, onTutup, onSelesai }) {
   );
 }
 
-function Penampil({ unggahan, onTutup }) {
+export function Penampil({ unggahan, onTutup, onHapus }) {
   const hasil = useMuat(() => api.detailLangsung(unggahan.id), [unggahan.id]);
   return (
     <Modal isOpen onClose={onTutup} title={unggahan.judul} className="adopd-modal-lebar adopd-modal-penuh">
@@ -241,6 +241,11 @@ function Penampil({ unggahan, onTutup }) {
       {hasil.memuat && !hasil.data && <Memuat teks="Membaca isi file..." />}
       {hasil.data && <GridExcel sheets={hasil.data.sheets} />}
       <div className="adopd-modal-aksi">
+        {onHapus && (
+          <button type="button" className="btn btn-secondary adopd-btn-bahaya" onClick={onHapus}>
+            <Trash2 size={16} aria-hidden="true" /> Hapus
+          </button>
+        )}
         <button type="button" className="btn btn-secondary" onClick={() => api.unduhLangsung(unggahan.id)}>
           <Download size={16} aria-hidden="true" /> Unduh file asli
         </button>
@@ -250,7 +255,7 @@ function Penampil({ unggahan, onTutup }) {
   );
 }
 
-function KonfirmasiHapus({ unggahan, onTutup, onSelesai }) {
+export function KonfirmasiHapus({ unggahan, onTutup, onSelesai }) {
   const [proses, setProses] = useState(false);
   const [galat, setGalat] = useState('');
   const jalankan = async () => {

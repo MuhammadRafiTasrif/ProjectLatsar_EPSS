@@ -4,7 +4,7 @@ import {
 } from './dasar.js';
 import { kolomDariDb, judulKolom, periksaDefinisi, strukturBerubah } from './kolom.js';
 import {
-  wajibAdmin, angkaBulat, idValid, ambilAliran, pastikanAkses, tentukanOpd, cariPeriode, petaNama, unduhStaging, bersihkanNamaFile
+  wajibAdmin, angkaBulat, idValid, ambilAliran, pastikanAkses, tentukanOpd, cariPeriode, pastikanPeriodeTahun, petaNama, unduhStaging, bersihkanNamaFile
 } from './bantu.js';
 import { buatTemplate, bacaUnggahan } from './excel.js';
 import { eksporXlsx, eksporCsv } from './ekspor.js';
@@ -26,9 +26,6 @@ async function konteksUnggah(pengguna, body) {
     ? angkaBulat(body.triwulan, 'Triwulan', { wajib: true, min: 1, max: 4 })
     : null;
   const periode = await cariPeriode(data.aliran.periode, tahun, triwulan);
-  if (periode.status !== 'buka') {
-    throw new GalatApi(409, `Periode ${namaPeriode(periode)} sudah ditutup. Hubungi admin BPS bila perlu mengirim data.`);
-  }
   return { ...data, opdId, periode, prefiks: `${data.aliran.id}/${periode.id}/${opdId}/` };
 }
 
@@ -100,7 +97,7 @@ export const aksi = {
     let periodeTahun = [];
     let upload = [];
     if (tahun) {
-      periodeTahun = cek(await db().from('adopd_periode').select('*').eq('tahun', tahun));
+      periodeTahun = await pastikanPeriodeTahun(tahun);
       if (periodeTahun.length) {
         let qu = db().from('adopd_upload')
           .select('aliran_id, opd_id, periode_id, versi, status, diunggah_pada, catatan_verifikasi')
@@ -115,7 +112,7 @@ export const aksi = {
         const opdIds = penugasan.filter((p) => p.aliran_id === a.id).map((p) => p.opd_id);
         const periode = periodeTahun.find((p) => p.jenis === a.periode && (a.periode === 'tahunan' || p.triwulan === triwulan));
         const item = aliranKeKlien(a, kolom.filter((k) => k.aliran_id === a.id).map(kolomDariDb), opdIds);
-        item.periodeTerpilih = periode ? { id: periode.id, nama: namaPeriode(periode), status: periode.status, tenggat: periode.tenggat } : null;
+        item.periodeTerpilih = periode ? { id: periode.id, nama: namaPeriode(periode) } : null;
         const terkirim = periode ? upload.filter((u) => u.aliran_id === a.id && u.periode_id === periode.id) : [];
         if (pengguna.peran === 'operator') {
           const u = terkirim[0];
@@ -353,7 +350,7 @@ export const aksi = {
       ? cek(await db().from('adopd_aliran_opd').select('aliran_id, opd_id').in('aliran_id', daftar.map((a) => a.id)))
       : [];
     if (pengguna.peran === 'operator') penugasan = penugasan.filter((p) => p.opd_id === pengguna.opdId);
-    const periode = cek(await db().from('adopd_periode').select('*').eq('tahun', tahun).order('triwulan'));
+    const periode = (await pastikanPeriodeTahun(tahun)).sort((a, b) => (a.triwulan ?? 9) - (b.triwulan ?? 9));
     const upload = penugasan.length && periode.length
       ? cek(await db().from('adopd_upload')
         .select('id, aliran_id, opd_id, periode_id, versi, status, diunggah_pada, jumlah_baris, catatan_verifikasi, nama_file, diunggah_oleh')
@@ -364,7 +361,7 @@ export const aksi = {
     const ringkasan = { 'Belum Mengirim': 0, 'Sudah Mengirim': 0, 'Perlu Perbaikan': 0, Terverifikasi: 0 };
 
     const aliran = daftar.map((a) => {
-      const kolomPeriode = periode.filter((p) => p.jenis === a.periode).map((p) => ({ id: p.id, nama: namaPeriode(p), status: p.status, tenggat: p.tenggat }));
+      const kolomPeriode = periode.filter((p) => p.jenis === a.periode).map((p) => ({ id: p.id, nama: namaPeriode(p) }));
       const baris = penugasan.filter((p) => p.aliran_id === a.id)
         .map((p) => ({
           opdId: p.opd_id,
@@ -464,40 +461,6 @@ export const aksi = {
     const { data, error } = await db().storage.from(BUCKET).createSignedUrl(u.storage_path, 60, { download: u.nama_file });
     if (error) throw new GalatApi(404, 'File asli tidak ditemukan di penyimpanan.');
     return { url: data.signedUrl };
-  },
-
-  async periode({ pengguna, query }) {
-    wajibAdmin(pengguna);
-    let q = db().from('adopd_periode').select('*').order('tahun', { ascending: false }).order('jenis', { ascending: false }).order('triwulan');
-    if (query.tahun) q = q.eq('tahun', angkaBulat(query.tahun, 'Tahun', { min: 2000, max: 2100 }));
-    return { periode: cek(await q).map((p) => ({ ...p, nama: namaPeriode(p) })) };
-  },
-
-  async 'buat-periode'({ req, pengguna, body }) {
-    wajibAdmin(pengguna);
-    const tahun = angkaBulat(body.tahun, 'Tahun', { wajib: true, min: 2000, max: 2100 });
-    const ada = cek(await db().from('adopd_periode').select('jenis, triwulan').eq('tahun', tahun));
-    const calon = [1, 2, 3, 4].map((t) => ({ jenis: 'triwulanan', tahun, triwulan: t, status: 'tutup' }))
-      .concat([{ jenis: 'tahunan', tahun, triwulan: null, status: 'tutup' }])
-      .filter((c) => !ada.some((a) => a.jenis === c.jenis && (a.triwulan ?? null) === c.triwulan));
-    if (calon.length) cek(await db().from('adopd_periode').insert(calon));
-    await tulisAudit(req, pengguna, 'buat', 'periode', String(tahun), { jumlah: calon.length });
-    return { dibuat: calon.length };
-  },
-
-  async 'simpan-periode'({ req, pengguna, body }) {
-    wajibAdmin(pengguna);
-    if (!idValid(body.id)) throw new GalatApi(400, 'Periode tidak valid.');
-    if (!['buka', 'tutup'].includes(body.status)) throw new GalatApi(400, 'Status periode harus buka atau tutup.');
-    const tenggat = body.tenggat || null;
-    if (tenggat && !/^\d{4}-\d{2}-\d{2}$/.test(tenggat)) throw new GalatApi(400, 'Format tenggat tidak valid.');
-    const lama = cek(await db().from('adopd_periode').select('*').eq('id', body.id).maybeSingle());
-    if (!lama) throw new GalatApi(404, 'Periode tidak ditemukan.');
-    cek(await db().from('adopd_periode').update({ status: body.status, tenggat }).eq('id', body.id));
-    await tulisAudit(req, pengguna, 'ubah', 'periode', body.id, {
-      periode: namaPeriode(lama), dari: { status: lama.status, tenggat: lama.tenggat }, ke: { status: body.status, tenggat }
-    });
-    return { ok: true };
   },
 
   async audit({ pengguna, query }) {

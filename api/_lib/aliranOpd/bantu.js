@@ -47,11 +47,22 @@ export function tentukanOpd(pengguna, { opdIds }, opdInput) {
   return opdInput;
 }
 
-export async function cariPeriode(jenis, tahun, triwulan, { wajibAda = true } = {}) {
-  let q = db().from('adopd_periode').select('*').eq('jenis', jenis).eq('tahun', tahun);
-  q = jenis === 'triwulanan' ? q.eq('triwulan', triwulan) : q.is('triwulan', null);
-  const p = cek(await q.maybeSingle());
-  if (!p && wajibAda) throw new GalatApi(404, `Periode ${jenis === 'tahunan' ? `tahunan ${tahun}` : `TW ${triwulan} ${tahun}`} belum dibuat oleh admin.`);
+// Pengiriman tidak dibatasi waktu: periode (TW I-IV dan tahunan) dibuat otomatis saat pertama dipakai.
+export async function pastikanPeriodeTahun(tahun) {
+  const ada = cek(await db().from('adopd_periode').select('*').eq('tahun', tahun));
+  const calon = [1, 2, 3, 4].map((t) => ({ jenis: 'triwulanan', tahun, triwulan: t, status: 'buka' }))
+    .concat([{ jenis: 'tahunan', tahun, triwulan: null, status: 'buka' }])
+    .filter((c) => !ada.some((a) => a.jenis === c.jenis && (a.triwulan ?? null) === c.triwulan));
+  if (!calon.length) return ada;
+  // Bila dua permintaan membuat periode bersamaan, indeks unik menolak salah satunya; cukup baca ulang.
+  await db().from('adopd_periode').insert(calon);
+  return cek(await db().from('adopd_periode').select('*').eq('tahun', tahun));
+}
+
+export async function cariPeriode(jenis, tahun, triwulan) {
+  const semua = await pastikanPeriodeTahun(tahun);
+  const p = semua.find((x) => x.jenis === jenis && (jenis === 'tahunan' ? x.triwulan == null : x.triwulan === triwulan));
+  if (!p) throw new GalatApi(500, 'Periode gagal disiapkan. Coba lagi.');
   return p;
 }
 

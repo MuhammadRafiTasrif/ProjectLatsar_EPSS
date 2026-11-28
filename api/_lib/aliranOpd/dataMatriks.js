@@ -12,7 +12,7 @@ import { kunciSel, lengkapiMatriks, slotWaktu } from '../../../shared/matriksAli
 export async function siapkanMatriks({ pengguna, query }, { aliran, opdIds }) {
   pastikanAkses(pengguna, { aliran, opdIds });
   const tahun = angkaBulat(query.tahun, 'Tahun', { wajib: true, min: 2000, max: 2100 });
-  const periode = await cariPeriode('tahunan', tahun, null, { wajibAda: false });
+  const periode = await cariPeriode('tahunan', tahun, null);
   const ringkasAliran = { id: aliran.id, kode: aliran.kode, nama: aliran.nama, periode: aliran.periode };
 
   const ids = pengguna.peran === 'operator' ? [pengguna.opdId] : opdIds;

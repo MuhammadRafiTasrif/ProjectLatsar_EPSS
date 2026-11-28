@@ -79,9 +79,6 @@ export const api = {
     const { url } = await panggil('unduh-file', { params: { uploadId } });
     window.location.assign(url);
   },
-  periode: (params) => panggil('periode', { params }),
-  buatPeriode: (tahun) => panggil('buat-periode', { body: { tahun } }),
-  simpanPeriode: (body) => panggil('simpan-periode', { body }),
   audit: (params) => panggil('audit', { params }),
   validasi: (body) => panggil('validasi', { body }),
   simpan: (body) => panggil('simpan', { body }),

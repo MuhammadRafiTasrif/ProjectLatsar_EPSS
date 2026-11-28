@@ -4,6 +4,7 @@ import Modal from '../Modal';
 import { api } from '../../services/aliranOpdApi';
 import { Galat, Kosong, Memuat, useMuat } from './Bersama';
 import EditorMatriks, { matriksAwal, matriksKeServer } from './EditorMatriks';
+import PratinjauExcel from './PratinjauExcel';
 
 const TIPE = [
   { id: 'teks', label: 'Teks' },
@@ -215,8 +216,10 @@ function EditorAliran({ aliran, referensi, onTutup, onTersimpan }) {
   const numerik = (t) => ['angka', 'bulat', 'persen'].includes(t);
 
   return (
-    <Modal isOpen onClose={proses ? undefined : onTutup} title={aliran ? `Ubah ${aliran.nama}` : 'Tambah Aliran Data'} className="adopd-modal-lebar">
+    <Modal isOpen onClose={proses ? undefined : onTutup} title={aliran ? `Ubah ${aliran.nama}` : 'Tambah Aliran Data'} className="adopd-modal-lebar adopd-modal-penuh">
       <form onSubmit={simpan} noValidate>
+        <div className="adopd-rancang">
+        <div className="adopd-rancang-isi">
         <fieldset className="adopd-fieldset">
           <legend>Identitas</legend>
           <div className="adopd-form-grid">
@@ -394,6 +397,20 @@ function EditorAliran({ aliran, referensi, onTutup, onTersimpan }) {
             <Plus size={16} aria-hidden="true" /> Tambah Kolom
           </button>
         </fieldset>}
+        </div>
+
+        <aside className="adopd-rancang-pratinjau" aria-labelledby="adopd-pratinjau-judul">
+          <h4 id="adopd-pratinjau-judul">Pratinjau Excel</h4>
+          <p className="adopd-teks-redup">Begini tampilan template yang diunduh OPD. Ikut berubah saat Anda mengubah rancangan.</p>
+          <PratinjauExcel
+            nama={form.nama}
+            bentuk={form.bentuk}
+            kolom={kolom}
+            matriks={bentukMatriks ? matriksKeServer(matriks) : null}
+            tahun={new Date().getFullYear()}
+          />
+        </aside>
+        </div>
 
         {galat && (
           <div className="adopd-alert adopd-alert-galat" role="alert">

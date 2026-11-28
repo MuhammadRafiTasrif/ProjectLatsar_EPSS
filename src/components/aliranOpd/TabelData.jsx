@@ -6,13 +6,13 @@ import TabelMatriks from './TabelMatriks';
 
 const angka = (k) => ['angka', 'bulat', 'persen'].includes(k.tipe);
 
-export default function TabelData({ pengguna, referensi, daftarAliran, aliranAwal, tahunAwal }) {
+export default function TabelData({ pengguna, referensi, daftarAliran, aliranAwal, tahunAwal, opdAwal = '', terkunci = false }) {
   const admin = pengguna.peran === 'admin';
   const [f, setF] = useState(() => ({
     aliranId: aliranAwal || daftarAliran[0]?.id || '',
     tahun: tahunAwal,
     triwulan: '',
-    opdId: '',
+    opdId: opdAwal,
     urut: '',
     arah: 'asc',
     hal: 1,
@@ -95,11 +95,15 @@ export default function TabelData({ pengguna, referensi, daftarAliran, aliranAwa
     <div className="adopd-tumpuk">
       <div className="riwayat-controls-bar adopd-filter adopd-filter-tabel">
         <div className="adopd-filter-pilih">
-          <label htmlFor="tbl-aliran">Aliran</label>
-          <select id="tbl-aliran" className="form-select adopd-select-kecil adopd-select-lebar" value={f.aliranId}
-            onChange={(e) => ubah({ aliranId: e.target.value, urut: '', opdId: '' })}>
-            {daftarAliran.map((a) => <option key={a.id} value={a.id}>{a.kode} · {a.nama}</option>)}
-          </select>
+          {!terkunci && (
+            <>
+              <label htmlFor="tbl-aliran">Data</label>
+              <select id="tbl-aliran" className="form-select adopd-select-kecil adopd-select-lebar" value={f.aliranId}
+                onChange={(e) => ubah({ aliranId: e.target.value, urut: '', opdId: '' })}>
+                {daftarAliran.map((a) => <option key={a.id} value={a.id}>{a.nama}</option>)}
+              </select>
+            </>
+          )}
           <label htmlFor="tbl-tahun">Tahun</label>
           <select id="tbl-tahun" className="form-select adopd-select-kecil" value={f.tahun} onChange={(e) => ubah({ tahun: Number(e.target.value) })}>
             {tahunPilihan.map((t) => <option key={t} value={t}>{t}</option>)}
@@ -115,7 +119,7 @@ export default function TabelData({ pengguna, referensi, daftarAliran, aliranAwa
           )}
           {admin && (
             <>
-              <label htmlFor="tbl-opd">OPD</label>
+              <label htmlFor="tbl-opd">Instansi</label>
               <select id="tbl-opd" className="form-select adopd-select-kecil adopd-select-lebar" value={matriks ? (dMatriks?.opdId || f.opdId) : f.opdId} onChange={(e) => ubah({ opdId: e.target.value })}>
                 {matriks
                   ? (dMatriks?.opdPilihan || opdPilihan).map((o) => <option key={o.id} value={o.id}>{o.nama}{o.adaData === false ? ' (belum mengirim)' : ''}</option>)
@@ -140,10 +144,10 @@ export default function TabelData({ pengguna, referensi, daftarAliran, aliranAwa
       <div className="adopd-panel adopd-panel-tabel">
         <div className="adopd-panel-kepala">
           <div>
-            <h3>{aliran?.nama}</h3>
+            <h3>{terkunci ? 'Isi data' : aliran?.nama}</h3>
             {d?.sumber?.length > 0 && (
               <p className="adopd-teks-redup">
-                Sumber: {d.sumber.map((s) => `${s.opd} ${s.periode} v${s.versi} (${s.status})`).join('; ')}
+                Dikirim oleh: {d.sumber.map((s) => `${s.opd}, ${s.periode} (versi ${s.versi})`).join("; ")}
               </p>
             )}
           </div>

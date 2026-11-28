@@ -90,6 +90,8 @@ export const aksiUnggahLangsung = {
 
   async 'daftar-unggah-langsung'({ pengguna, query }) {
     const hal = angkaBulat(query.hal, 'Halaman', { min: 1 }) || 1;
+    // semua=1 dipakai daftar data yang dikelompokkan per instansi.
+    const per = query.semua === '1' ? 500 : PER_HALAMAN;
     let q = db().from('adopd_unggah_langsung')
       .select('id, opd_id, judul, keterangan, tahun, periode_label, nama_file, ukuran_byte, ringkasan, diunggah_oleh, diunggah_pada', { count: 'exact' })
       .order('diunggah_pada', { ascending: false });
@@ -98,14 +100,14 @@ export const aksiUnggahLangsung = {
     if (query.tahun) q = q.eq('tahun', angkaBulat(query.tahun, 'Tahun', { min: 2000, max: 2100 }));
     const cari = String(query.cari || '').trim().replace(/[%,()*]/g, ' ').slice(0, 80);
     if (cari) q = q.or(`judul.ilike.%${cari}%,nama_file.ilike.%${cari}%`);
-    const { data, error, count } = await q.range((hal - 1) * PER_HALAMAN, hal * PER_HALAMAN - 1);
+    const { data, error, count } = await q.range((hal - 1) * per, hal * per - 1);
     if (error) throw new GalatApi(500, 'Gagal memuat daftar unggahan.');
     const namaOpd = await petaNama('opd', data.map((u) => u.opd_id));
     const namaUser = await petaNama('users', data.map((u) => u.diunggah_oleh));
     return {
       total: count ?? 0,
       hal,
-      per: PER_HALAMAN,
+      per,
       daftar: data.map((u) => ({
         id: u.id,
         opdId: u.opd_id,
