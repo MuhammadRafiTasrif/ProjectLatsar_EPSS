@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import Modal from '../components/Modal';
+import { beriPesan } from '../utils/pesan';
 import {
   ShieldCheck,
   Save,
@@ -170,7 +171,7 @@ export default function RoleManagement({
   const handleSaveUser = (e) => {
     e.preventDefault();
     if (!userFormData.nip.trim() || !userFormData.nama.trim()) {
-      alert('NIP/Username dan Nama Lengkap wajib diisi!');
+      beriPesan('NIP/Username dan Nama Lengkap wajib diisi.', 'galat');
       return;
     }
 
@@ -201,7 +202,7 @@ export default function RoleManagement({
       // Check duplicate NIP
       const existing = userList.find(u => u.nip.toLowerCase() === userFormData.nip.trim().toLowerCase());
       if (existing) {
-        alert(`NIP / Username "${userFormData.nip}" sudah terdaftar di sistem!`);
+        beriPesan(`NIP / Username "${userFormData.nip}" sudah terdaftar di sistem.`, 'galat');
         return;
       }
 
@@ -312,7 +313,7 @@ export default function RoleManagement({
       triggerNotification('Perubahan hak akses role berhasil disimpan ke database.');
     } catch (err) {
       console.error('Gagal menyimpan role ke Supabase:', err);
-      alert('Terjadi kesalahan saat menyimpan perubahan role ke database.');
+      beriPesan('Terjadi kesalahan saat menyimpan perubahan role ke database.', 'galat');
     } finally {
       setIsSaving(false);
     }
@@ -362,7 +363,7 @@ export default function RoleManagement({
   const handleSaveRole = (e) => {
     e.preventDefault();
     if (!roleFormData.name.trim()) {
-      alert('Nama Role wajib diisi!');
+      beriPesan('Nama Role wajib diisi.', 'galat');
       return;
     }
 
@@ -410,7 +411,7 @@ export default function RoleManagement({
     // Protect system default roles
     const systemRoleIds = ['role-admin', 'role-ketua-tim', 'role-walidata-opd', 'role-produsen-opd', 'role-publik'];
     if (systemRoleIds.includes(roleObj.id)) {
-      alert(`Role bawaan sistem "${roleObj.name}" terlindungi dan tidak dapat dihapus.`);
+      beriPesan(`Role bawaan sistem "${roleObj.name}" terlindungi dan tidak dapat dihapus.`, 'galat');
       return;
     }
 

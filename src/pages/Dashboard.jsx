@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import Modal from '../components/Modal';
+import { beriPesan } from '../utils/pesan';
 import StatCard from '../components/StatCard';
 import { upsertKomprominToSupabase } from '../services/supabaseService';
 import {
@@ -227,7 +228,7 @@ export default function Dashboard({
       await upsertKomprominToSupabase(updatedTarget);
     }
     setIsUpdateProgressModalOpen(false);
-    alert(`Progres Kompromin "${progressFormData.namaKompromin}" berhasil diperbarui dan tersimpan ke database!`);
+    beriPesan(`Progres Kompromin "${progressFormData.namaKompromin}" berhasil diperbarui.`);
   };
 
   // Handlers for Add New Kompromin Modal
@@ -250,7 +251,7 @@ export default function Dashboard({
   const handleSaveCreateKompromin = async (e) => {
     e.preventDefault();
     if (!progressFormData.namaKompromin.trim()) {
-      alert('Nama Kompromin wajib diisi!');
+      beriPesan('Nama Kompromin wajib diisi.', 'galat');
       return;
     }
 
@@ -286,7 +287,7 @@ export default function Dashboard({
     }
     await upsertKomprominToSupabase(newItem);
     setIsCreateKomprominModalOpen(false);
-    alert(`Kompromin baru "${newItem.namaKompromin}" berhasil ditambahkan dan tersimpan ke database.`);
+    beriPesan(`Kompromin baru "${newItem.namaKompromin}" berhasil ditambahkan.`);
   };
 
   // Live preview percentage calculation in progress edit modal

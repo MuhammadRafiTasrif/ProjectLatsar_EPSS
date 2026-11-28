@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 
-export default function Modal({ isOpen, onClose, title, children }) {
+export default function Modal({ isOpen, onClose, title, children, className = '' }) {
   const contentRef = useRef(null);
 
   // Focus modal container ONLY ONCE when opening initially
@@ -31,7 +31,7 @@ export default function Modal({ isOpen, onClose, title, children }) {
     <div className="modal-overlay" onClick={onClose}>
       <div
         ref={contentRef}
-        className="modal-content"
+        className={`modal-content ${className}`}
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"

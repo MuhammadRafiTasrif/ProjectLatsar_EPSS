@@ -1,5 +1,6 @@
 import React, { useState, useRef, useId } from 'react';
 import Modal from '../components/Modal';
+import { beriPesan } from '../utils/pesan';
 import {
   FileText,
   Download,
@@ -273,9 +274,9 @@ export default function Kompromin({
         if (setKomprominList) setKomprominList(updated);
 
         if (res?.success) {
-          alert('Publikasi Kompromin berhasil diperbarui dan tersimpan di database Supabase!');
+          beriPesan('Publikasi Kompromin berhasil diperbarui.');
         } else {
-          alert(`Publikasi Kompromin diperbarui secara lokal. Catatan sinkronisasi cloud: ${res?.error || 'Koneksi database bermasalah'}`);
+          beriPesan(`Perubahan tersimpan di perangkat ini, tetapi gagal dikirim ke server (${res?.error || "koneksi bermasalah"}).`, 'galat');
         }
       } else {
         const isVer = formData.statusVerifikasi === 'Terverifikasi';
@@ -306,9 +307,9 @@ export default function Kompromin({
         if (setKomprominList) setKomprominList([newEntry, ...komprominList]);
 
         if (res?.success) {
-          alert('Publikasi Kompromin resmi berhasil diunggah dan tersimpan ke database Supabase!');
+          beriPesan('Publikasi Kompromin resmi berhasil diunggah.');
         } else {
-          alert(`Publikasi Kompromin berhasil ditambahkan secara lokal. Catatan sinkronisasi cloud: ${res?.error || 'Koneksi database bermasalah'}`);
+          beriPesan(`Publikasi tersimpan di perangkat ini, tetapi gagal dikirim ke server (${res?.error || "koneksi bermasalah"}).`, 'galat');
         }
       }
 
@@ -316,7 +317,7 @@ export default function Kompromin({
       resetForm();
     } catch (err) {
       console.error('Error saat menyimpan publikasi:', err);
-      alert('Terjadi kesalahan saat menyimpan publikasi: ' + err.message);
+      beriPesan('Terjadi kesalahan saat menyimpan publikasi: ' + err.message, 'galat');
     } finally {
       setIsSaving(false);
     }
@@ -491,7 +492,7 @@ export default function Kompromin({
                       onClick={(e) => {
                         if (!item.fileUrl || item.fileUrl.startsWith('/docs')) {
                           e.preventDefault();
-                          alert(`Simulasi mengunduh berkas Kompromin: ${item.fileName || item.judul || item.namaKompromin}`);
+                          beriPesan(`Berkas "${item.fileName || item.judul || item.namaKompromin}" belum tersedia untuk diunduh.`, 'info');
                         }
                       }}
                     >
@@ -854,7 +855,7 @@ export default function Kompromin({
                   onClick={(e) => {
                     if (!detailItem.fileUrl || detailItem.fileUrl.startsWith('/docs')) {
                       e.preventDefault();
-                      alert(`Simulasi mengunduh berkas Kompromin: ${detailItem.fileName || detailItem.judul || detailItem.namaKompromin}`);
+                      beriPesan(`Berkas "${detailItem.fileName || detailItem.judul || detailItem.namaKompromin}" belum tersedia untuk diunduh.`, 'info');
                     }
                   }}
                 >

@@ -7,23 +7,19 @@ import MasterOpd from './pages/MasterOpd';
 import Permohonan from './pages/Permohonan';
 import Riwayat from './pages/Riwayat';
 import Kompromin from './pages/Kompromin';
-import DataSektoral from './pages/DataSektoral';
-import DataLineage from './pages/DataLineage';
+import AliranDataOpd from './pages/AliranDataOpd';
 import KnowledgeBase from './pages/KnowledgeBase';
 import RoleManagement from './pages/RoleManagement';
 import Login from './pages/Login';
+import Pesan from './components/Pesan';
 
 import {
   INITIAL_OPD_LIST,
   INITIAL_PEMBINAAN_LIST,
   INITIAL_KOMPROMIN_LIST,
-  INITIAL_DATA_SEKTORAL,
-  INITIAL_PERMINTAAN_DATA,
   INITIAL_GALLERY_LIST,
   INITIAL_KNOWLEDGE_BASE,
   INITIAL_ROLE_MANAGEMENT,
-  INITIAL_ALIRAN_DATA,
-  INITIAL_ALIRAN_HISTORY,
   INITIAL_USER_LIST
 } from './data/mockData';
 
@@ -32,7 +28,6 @@ import {
   fetchOpdFromSupabase,
   fetchPembinaanFromSupabase,
   fetchKomprominFromSupabase,
-  fetchAliranDataFromSupabase,
   fetchKnowledgeBaseFromSupabase,
   fetchRolesFromSupabase,
   fetchUsersFromSupabase,
@@ -115,30 +110,6 @@ export default function App() {
     return INITIAL_KOMPROMIN_LIST;
   });
 
-  const [dataSektoral, setDataSektoral] = useState(() => {
-    const saved = localStorage.getItem('simponitas_data_sektoral');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        const hasOldOpd1 = parsed.some(d => d.opdId === 'opd-1' && (d.OPD || '').toLowerCase().includes('kesehatan'));
-        if (!hasOldOpd1) return parsed;
-      } catch (e) {}
-    }
-    return INITIAL_DATA_SEKTORAL;
-  });
-
-  const [permintaanData, setPermintaanData] = useState(() => {
-    const saved = localStorage.getItem('simponitas_permintaan_data');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        const hasOldOpd1 = parsed.some(r => r.opdId === 'opd-1' && (r.opdNama || '').toLowerCase().includes('kesehatan'));
-        if (!hasOldOpd1) return parsed;
-      } catch (e) {}
-    }
-    return INITIAL_PERMINTAAN_DATA;
-  });
-
   const [galleryList, setGalleryList] = useState(() => {
     const saved = localStorage.getItem('simponitas_gallery');
     if (saved) {
@@ -154,23 +125,6 @@ export default function App() {
   const [knowledgeBaseList, setKnowledgeBaseList] = useState(() => {
     const saved = localStorage.getItem('simponitas_knowledge_base');
     return saved ? JSON.parse(saved) : INITIAL_KNOWLEDGE_BASE;
-  });
-
-  const [aliranDataList, setAliranDataList] = useState(() => {
-    const saved = localStorage.getItem('simponitas_aliran_data');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        const hasOldOpd3 = parsed.some(a => a.opdId === 'opd-3' && (a.opdNama || '').toLowerCase().includes('pertanian'));
-        if (!hasOldOpd3) return parsed;
-      } catch (e) {}
-    }
-    return INITIAL_ALIRAN_DATA;
-  });
-
-  const [aliranHistory, setAliranHistory] = useState(() => {
-    const saved = localStorage.getItem('simponitas_aliran_history');
-    return saved ? JSON.parse(saved) : INITIAL_ALIRAN_HISTORY;
   });
 
   const [userList, setUserList] = useState(() => {
@@ -281,28 +235,12 @@ export default function App() {
   }, [komprominList]);
 
   useEffect(() => {
-    localStorage.setItem('simponitas_data_sektoral', JSON.stringify(dataSektoral));
-  }, [dataSektoral]);
-
-  useEffect(() => {
-    localStorage.setItem('simponitas_permintaan_data', JSON.stringify(permintaanData));
-  }, [permintaanData]);
-
-  useEffect(() => {
     localStorage.setItem('simponitas_gallery', JSON.stringify(galleryList));
   }, [galleryList]);
 
   useEffect(() => {
     localStorage.setItem('simponitas_knowledge_base', JSON.stringify(knowledgeBaseList));
   }, [knowledgeBaseList]);
-
-  useEffect(() => {
-    localStorage.setItem('simponitas_aliran_data', JSON.stringify(aliranDataList));
-  }, [aliranDataList]);
-
-  useEffect(() => {
-    localStorage.setItem('simponitas_aliran_history', JSON.stringify(aliranHistory));
-  }, [aliranHistory]);
 
   useEffect(() => {
     localStorage.setItem('simponitas_users', JSON.stringify(userList));
@@ -325,7 +263,6 @@ export default function App() {
           setKomprominList(data);
         }
       });
-      fetchAliranDataFromSupabase().then(data => { if (data && data.length) setAliranDataList(data); });
       fetchKnowledgeBaseFromSupabase().then(data => { if (data && data.length) setKnowledgeBaseList(data); });
       fetchRolesFromSupabase().then(data => { if (data && data.roles?.length) setRoleData(data); });
       fetchUsersFromSupabase().then(data => { if (data && data.length) setUserList(data); });
@@ -458,17 +395,8 @@ export default function App() {
             />
           )}
 
-          {(activeTab === 'dataSektoral' || activeTab === 'dataLineage') && (
-            <DataSektoral
-              dataSektoral={dataSektoral}
-              setDataSektoral={setDataSektoral}
-              aliranDataList={aliranDataList}
-              setAliranDataList={setAliranDataList}
-              opdList={opdList}
-              currentRole={currentRole}
-              currentPermissions={currentPermissions}
-              currentUser={currentUser}
-            />
+          {activeTab === 'aliranExcel' && (
+            <AliranDataOpd currentUser={currentUser} currentRole={currentRole} userList={userList} opdList={opdList} />
           )}
 
           {activeTab === 'knowledgeBase' && (
@@ -491,6 +419,7 @@ export default function App() {
             />
           )}
         </main>
+        <Pesan />
       </div>
     </div>
   );

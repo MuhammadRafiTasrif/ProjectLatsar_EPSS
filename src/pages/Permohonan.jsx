@@ -1,24 +1,24 @@
 import React, { useState } from 'react';
 import Modal from '../components/Modal';
+import { beriPesan } from '../utils/pesan';
+import PilihCari from '../components/PilihCari';
 import {
   FilePlus,
   Calendar,
-  MapPin,
-  Users,
   Clock,
   Send,
-  ShieldAlert,
   CheckCircle2,
   Inbox,
   Edit,
   Trash2,
-  Info,
   History,
   Check,
   RefreshCw,
   Building2,
-  Eye
+  Search,
+  X
 } from 'lucide-react';
+import { PILIHAN_STATUS, infoStatus, labelStatus, tanggalKegiatan } from '../utils/statusPembinaan';
 import { formatDateIndo } from '../utils/helpers';
 import { upsertPembinaanToSupabase, deletePembinaanFromSupabase } from '../services/supabaseService';
 
@@ -46,6 +46,8 @@ export default function Permohonan({
   const [rescheduleItem, setRescheduleItem] = useState(null);
 
   const [detailItem, setDetailItem] = useState(null);
+  const [cari, setCari] = useState('');
+  const [filterStatus, setFilterStatus] = useState('ALL');
 
   // OPD Form state
   const [formData, setFormData] = useState({
@@ -145,7 +147,7 @@ export default function Permohonan({
 
       setPembinaanList(updatedList);
       if (updatedEntry) upsertPembinaanToSupabase(updatedEntry);
-      alert('Pengajuan pembinaan berhasil diperbarui!');
+      beriPesan('Pengajuan pembinaan berhasil diperbarui.');
     } else {
       // Create new submission
       const newEntry = {
@@ -181,7 +183,7 @@ export default function Permohonan({
 
       setPembinaanList([newEntry, ...pembinaanList]);
       upsertPembinaanToSupabase(newEntry);
-      alert('Permohonan pembinaan statistik sektoral berhasil dikirim ke BPS Kabupaten Pasaman!');
+      beriPesan('Permohonan terkirim ke BPS Kabupaten Pasaman. Status: menunggu persetujuan.');
     }
 
     setIsFormModalOpen(false);
@@ -223,7 +225,7 @@ export default function Permohonan({
 
     setPembinaanList(updated);
     if (approvedEntry) upsertPembinaanToSupabase(approvedEntry);
-    alert(`Permohonan ${item.id} berhasil disetujui oleh BPS!`);
+    beriPesan(`"${item.topik}" disetujui dan dijadwalkan.`);
   };
 
   // BPS Open Reschedule Modal
@@ -273,7 +275,7 @@ export default function Permohonan({
     if (rescheduledEntry) upsertPembinaanToSupabase(rescheduledEntry);
     setIsRescheduleModalOpen(false);
     setRescheduleItem(null);
-    alert('Penetapan ulang tanggal pembinaan berhasil disimpan dan berstatus Disetujui!');
+    beriPesan('Jadwal baru disimpan. Status: dijadwalkan.');
   };
 
   // BPS Update next status (Mulai Pembinaan / Selesai)
@@ -302,264 +304,187 @@ export default function Permohonan({
     if (nextStatusEntry) upsertPembinaanToSupabase(nextStatusEntry);
   };
 
-  // Display list filtering
-  const displayedList = isProdusenOpdUser
+  // Daftar yang tampil: OPD hanya melihat permohonan instansinya sendiri.
+  const daftarDasar = isProdusenOpdUser
     ? pembinaanList.filter(item => item.opdId === selectedOpdId)
     : pembinaanList;
+
+  const hitungStatus = (s) => (s === 'ALL' ? daftarDasar.length : daftarDasar.filter(it => it.status === s).length);
+  const kata = cari.trim().toLowerCase();
+  const urutStatus = (s) => (s === 'Menunggu Persetujuan' ? 0 : 1);
+  const displayedList = daftarDasar
+    .filter(it => filterStatus === 'ALL' || it.status === filterStatus)
+    .filter(it => !kata || `${it.topik} ${it.opdNama} ${it.jenis}`.toLowerCase().includes(kata))
+    .sort((a, b) => urutStatus(a.status) - urutStatus(b.status) || String(tanggalKegiatan(b)).localeCompare(String(tanggalKegiatan(a))));
+  const disaring = Boolean(kata) || filterStatus !== 'ALL';
 
   const getStatusBadge = (status) => {
     switch (status) {
       case 'Selesai': return { cls: 'badge-success', label: 'Selesai', icon: <CheckCircle2 size={12} /> };
-      case 'Dalam Proses': return { cls: 'badge-warning', label: 'Dalam Proses', icon: <Clock size={12} /> };
-      case 'Disetujui': return { cls: 'badge-info', label: 'Disetujui BPS', icon: <Check size={12} /> };
+      case 'Dalam Proses': return { cls: 'badge-warning', label: 'Sedang berjalan', icon: <Clock size={12} /> };
+      case 'Disetujui': return { cls: 'badge-info', label: 'Dijadwalkan', icon: <Check size={12} /> };
       case 'Menunggu Persetujuan':
       default: return { cls: 'badge-primary', label: 'Menunggu Persetujuan', icon: <RefreshCw size={12} /> };
     }
   };
 
+  const deskripsiPeran = isBpsUser
+    ? 'Tinjau permohonan dari OPD. Setujui jika tanggalnya cocok, atau atur tanggal lain.'
+    : isProdusenOpdUser
+    ? 'Ajukan pembinaan ke BPS dan pantau statusnya. Permohonan yang belum disetujui masih bisa diubah atau dihapus.'
+    : isWalidataUser
+    ? 'Pantau permohonan pembinaan dari seluruh OPD.'
+    : 'Daftar permohonan dan jadwal pembinaan statistik sektoral.';
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-      {/* Header Banner */}
+    <div className="rwy">
       <div className="page-header-banner">
         <div className="page-header-title">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <h2>
-              Layanan & Pengajuan Pembinaan Statistik Sektoral
-            </h2>
-            <span className={`badge ${isBpsUser ? 'badge-primary' : isWalidataUser ? 'badge-warning' : isPublikUser ? 'badge-secondary' : 'badge-info'}`} style={{ fontSize: '0.72rem' }}>
-              Peran: {currentRole?.name}
-            </span>
-          </div>
-          <p>
-            {isBpsUser
-              ? 'Mode Penelaah BPS: Verifikasi, setujui, atau atur ulang jadwal permohonan pembinaan seluruh OPD Kabupaten Pasaman.'
-              : isWalidataUser
-              ? 'Mode Walidata Pemkab: Pantau pengajuan seluruh OPD dan fasilitasi permohonan pembinaan statistik.'
-              : isProdusenOpdUser
-              ? 'Mode Produsen Data OPD: Pengajuan permohonan pendampingan Kompromin, metadata, dan konsultasi teknis BPS.'
-              : 'Mode Publik: Membaca daftar pengajuan dan progres pembinaan statistik sektoral Pasaman.'}
-          </p>
+          <h2>Layanan Pembinaan</h2>
+          <p>{deskripsiPeran}</p>
         </div>
-
         <div className="page-header-actions">
           {isProdusenOpdUser && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'var(--bg-surface)', padding: '6px 12px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
-              <Building2 size={15} color="var(--primary)" />
-              <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)' }}>Simulasi Instansi:</label>
-              <select
-                value={selectedOpdId}
-                onChange={(e) => setSelectedOpdId(e.target.value)}
-                style={{ background: 'transparent', border: 'none', color: 'var(--text-main)', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer' }}
-              >
-                {opdList.map(opd => (
-                  <option key={opd.id} value={opd.id}>{opd.kode} - {opd.nama}</option>
-                ))}
+            <label className="pmh-instansi">
+              <Building2 size={15} aria-hidden="true" />
+              <span>Instansi:</span>
+              <select value={selectedOpdId} onChange={(e) => setSelectedOpdId(e.target.value)}>
+                {opdList.map(opd => <option key={opd.id} value={opd.id}>{opd.nama}</option>)}
               </select>
-            </div>
+            </label>
           )}
-
-          {currentPermissions.submitPembinaan ? (
-            <button onClick={handleOpenCreateModal} className="btn btn-primary">
-              <FilePlus size={16} />
-              <span>Ajukan Pembinaan Baru</span>
+          {currentPermissions.submitPembinaan && (
+            <button type="button" onClick={handleOpenCreateModal} className="btn btn-primary">
+              <FilePlus size={16} aria-hidden="true" /> Ajukan Pembinaan
             </button>
-          ) : (
-            <div className="badge badge-warning" style={{ gap: '4px' }}>
-              <ShieldAlert size={13} />
-              <span>Pengajuan Dibatasi</span>
-            </div>
           )}
         </div>
       </div>
 
-      {/* Mode info banner */}
-      <div style={{
-        background: isBpsUser ? 'rgba(59, 130, 246, 0.08)' : isWalidataUser ? 'rgba(245, 158, 11, 0.08)' : 'rgba(247, 144, 57, 0.08)',
-        border: `1px solid ${isBpsUser ? 'rgba(59, 130, 246, 0.25)' : isWalidataUser ? 'rgba(245, 158, 11, 0.25)' : 'rgba(247, 144, 57, 0.25)'}`,
-        borderRadius: 'var(--radius-md)',
-        padding: '10px 14px',
-        fontSize: '0.82rem',
-        color: 'var(--text-secondary)',
-        display: 'flex',
-        alignItems: 'center',
-        gap: '8px'
-      }}>
-        <Info size={16} color={isBpsUser ? '#3b82f6' : isWalidataUser ? '#d97706' : 'var(--primary)'} style={{ flexShrink: 0 }} />
-        <span>
-          {isBpsUser && <span>Sebagai <strong>Tim Pembina BPS</strong>, Anda melihat seluruh permohonan OPD. Pilih <strong>Setujui</strong> jika tanggal sesuai, atau <strong>Atur Ulang Tanggal</strong> jika jadwal perlu disesuaikan BPS.</span>}
-          {isWalidataUser && <span>Sebagai <strong>Walidata OPD Pasaman (Diskominfo)</strong>, Anda memantau seluruh pengajuan pembinaan OPD se-Kabupaten Pasaman.</span>}
-          {isProdusenOpdUser && <span>Sebagai <strong>Produsen Data OPD ({activeOpdObj?.nama})</strong>, Anda dapat mengajukan permohonan baru. Selama status <strong>"Menunggu Persetujuan"</strong>, Anda dapat mengedit atau menghapus pengajuan.</span>}
-          {isPublikUser && <span>Sebagai <strong>Pengguna Publik</strong>, Anda dapat memantau status dan jadwal pembinaan statistik sektoral yang dipublikasikan.</span>}
-        </span>
-      </div>
+      {daftarDasar.length > 0 && (
+        <div className="rwy-panel rwy-saring">
+          <div className="rwy-saring-baris pmh-saring">
+            <div className="rwy-cari">
+              <Search size={18} aria-hidden="true" />
+              <input type="search" className="form-input" placeholder="Cari topik atau OPD" aria-label="Cari topik atau OPD"
+                value={cari} onChange={(e) => setCari(e.target.value)} />
+              {cari && (
+                <button type="button" className="rwy-cari-hapus" onClick={() => setCari('')} aria-label="Hapus pencarian"><X size={16} aria-hidden="true" /></button>
+              )}
+            </div>
+            <select className="form-select rwy-pilih" aria-label="Saring status" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
+              {PILIHAN_STATUS.map(r => <option key={r.status} value={r.status}>{r.label} ({hitungStatus(r.status)})</option>)}
+            </select>
+          </div>
+          {disaring && (
+            <p className="rwy-hitungan">
+              {displayedList.length} dari {daftarDasar.length} permohonan
+              <button type="button" className="rwy-tautan" onClick={() => { setCari(''); setFilterStatus('ALL'); }}>Tampilkan semua</button>
+            </p>
+          )}
+        </div>
+      )}
 
-      {/* Cards List Grid */}
       {displayedList.length === 0 ? (
-        <div className="glass-card empty-state">
-          <div className="empty-state-icon"><Inbox size={24} /></div>
-          <span className="empty-state-title">Belum ada permohonan</span>
-          <span className="empty-state-desc">
-            {isProdusenOpdUser
-              ? `Belum ada pengajuan pembinaan dari ${activeOpdObj?.nama}. Klik tombol "Ajukan Pembinaan Baru" untuk mengirim usulan.`
-              : 'Belum ada pengajuan pembinaan dari OPD yang tercatat.'}
-          </span>
+        <div className="rwy-panel empty-state">
+          <div className="empty-state-icon"><Inbox size={24} aria-hidden="true" /></div>
+          <p className="empty-state-title">{disaring ? 'Tidak ada permohonan yang cocok' : 'Belum ada permohonan'}</p>
+          <p className="empty-state-desc">
+            {disaring
+              ? 'Coba kata kunci lain, atau tampilkan semua permohonan.'
+              : isProdusenOpdUser
+              ? `Belum ada pengajuan dari ${activeOpdObj?.nama}. Tekan "Ajukan Pembinaan" untuk membuat yang pertama.`
+              : 'Permohonan dari OPD akan muncul di sini.'}
+          </p>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: '1rem' }}>
+        <ul className="rwy-daftar">
           {displayedList.map(item => {
-            const badge = getStatusBadge(item.status);
+            const info = infoStatus(item.status);
             const canEditDelete = (isProdusenOpdUser || (isWalidataUser && item.opdId === selectedOpdId)) && item.status === 'Menunggu Persetujuan';
             const isPendingBps = isBpsUser && item.status === 'Menunggu Persetujuan';
+            const tgl = new Date(tanggalKegiatan(item));
+            const valid = !Number.isNaN(tgl.getTime());
+            const sudahDitetapkan = item.status !== 'Menunggu Persetujuan';
 
             return (
-              <div key={item.id} className="glass-card" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '6px' }}>
-                  <span className={`badge ${badge.cls}`} style={{ gap: '4px' }}>
-                    {badge.icon}
-                    {badge.label}
-                  </span>
-                  <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>{item.id}</span>
+              <li key={item.id} className="rwy-kartu">
+                <div className="rwy-tanggal" aria-hidden="true">
+                  <span className="rwy-tanggal-hari">{valid ? tgl.getDate() : '-'}</span>
+                  <span className="rwy-tanggal-bulan">{valid ? tgl.toLocaleDateString('id-ID', { month: 'short' }) : ''}</span>
                 </div>
-
-                <div>
-                  <h4 style={{ fontSize: '0.98rem', fontWeight: 700, color: 'var(--text-main)', lineHeight: '1.3' }}>
-                    {item.topik}
-                  </h4>
-                  <span style={{ fontSize: '0.8rem', color: 'var(--primary-hover)', fontWeight: 700, display: 'block', marginTop: '3px' }}>
-                    {item.opdNama}
-                  </span>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.78rem', color: 'var(--text-secondary)', background: 'var(--bg-surface)', padding: '10px 12px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-color)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Users size={13} color="var(--primary)" />
-                    <span>PIC OPD: <strong>{item.namaPIC || item.perwakilanOPD}</strong> ({item.kontak || '-'})</span>
+                <div className="rwy-isi">
+                  <div className="rwy-kepala">
+                    <h4 className="rwy-judul">{item.topik}</h4>
+                    <span className={`rwy-status ${info.kelas}`}>{labelStatus(item.status)}</span>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Calendar size={13} color="var(--primary)" />
-                    <span>Usulan OPD: <strong>{formatDateIndo(item.tanggalUsulan)}</strong></span>
-                  </div>
-
-                  {item.status !== 'Menunggu Persetujuan' && item.tanggalPelaksanaan && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--primary-hover)' }}>
-                      <CheckCircle2 size={13} color="var(--primary)" />
-                      <span>Penetapan BPS: <strong>{formatDateIndo(item.tanggalPelaksanaan)}</strong> ({item.waktuPembinaan || '09:00 WIB'})</span>
+                  <p className="rwy-sub">{item.opdNama} · {item.jenis}</p>
+                  <p className="rwy-sub">
+                    {sudahDitetapkan ? 'Jadwal BPS' : 'Tanggal usulan'}: {formatDateIndo(tanggalKegiatan(item))}
+                    {sudahDitetapkan && item.waktuPembinaan ? `, ${item.waktuPembinaan}` : ''}
+                    {item.lokasi ? ` · ${item.lokasi}` : ''}
+                  </p>
+                  <div className="rwy-kaki">
+                    <button type="button" className="btn btn-secondary rwy-btn" onClick={() => setDetailItem(item)} aria-label={`Lihat detail ${item.topik}`}>
+                      Lihat detail
+                    </button>
+                    <div className="pmh-aksi">
+                      {canEditDelete && (
+                        <>
+                          <button type="button" className="btn btn-secondary rwy-btn" onClick={() => handleOpenEditModal(item)}>
+                            <Edit size={14} aria-hidden="true" /> Ubah
+                          </button>
+                          <button type="button" className="btn btn-secondary rwy-btn rwy-btn-hapus" onClick={() => handleDeletePermohonan(item.id)} aria-label={`Hapus ${item.topik}`}>
+                            <Trash2 size={14} aria-hidden="true" /> Hapus
+                          </button>
+                        </>
+                      )}
+                      {isPendingBps && (
+                        <>
+                          <button type="button" className="btn btn-secondary rwy-btn" onClick={() => handleOpenRescheduleModal(item)}>
+                            <Calendar size={14} aria-hidden="true" /> Atur Tanggal Lain
+                          </button>
+                          <button type="button" className="btn btn-primary rwy-btn" onClick={() => handleBpsApproveDirect(item)}>
+                            <Check size={14} aria-hidden="true" /> Setujui
+                          </button>
+                        </>
+                      )}
+                      {isBpsUser && item.status === 'Disetujui' && (
+                        <button type="button" className="btn btn-primary rwy-btn" onClick={() => handleBpsNextStatus(item.id, 'Dalam Proses')}>
+                          Mulai Pembinaan
+                        </button>
+                      )}
+                      {isBpsUser && item.status === 'Dalam Proses' && (
+                        <button type="button" className="btn btn-primary rwy-btn" onClick={() => handleBpsNextStatus(item.id, 'Selesai')}>
+                          <CheckCircle2 size={14} aria-hidden="true" /> Tandai Selesai
+                        </button>
+                      )}
                     </div>
-                  )}
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <MapPin size={13} color="var(--primary)" />
-                    <span>Lokasi: {item.lokasi}</span>
                   </div>
                 </div>
-
-                {/* Footer Action Buttons */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', marginTop: 'auto', paddingTop: '8px', borderTop: '1px solid var(--border-color)' }}>
-                  <button
-                    onClick={() => setDetailItem(item)}
-                    className="btn btn-secondary"
-                    style={{ padding: '6px 10px', fontSize: '0.78rem' }}
-                  >
-                    <Info size={13} />
-                    <span>Detail</span>
-                  </button>
-
-                  <div style={{ display: 'flex', gap: '6px' }}>
-                    {/* OPD Edit & Delete Buttons */}
-                    {canEditDelete && (
-                      <>
-                        <button
-                          onClick={() => handleOpenEditModal(item)}
-                          className="btn btn-outline-primary"
-                          style={{ padding: '6px 10px', fontSize: '0.78rem' }}
-                          title="Edit Pengajuan OPD"
-                        >
-                          <Edit size={13} />
-                          <span>Edit</span>
-                        </button>
-                        <button
-                          onClick={() => handleDeletePermohonan(item.id)}
-                          className="btn btn-secondary"
-                          style={{ padding: '6px 10px', fontSize: '0.78rem', color: '#ef4444' }}
-                          title="Hapus Pengajuan"
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      </>
-                    )}
-
-                    {/* BPS Approve & Reschedule Actions */}
-                    {isPendingBps && (
-                      <>
-                        <button
-                          onClick={() => handleBpsApproveDirect(item)}
-                          className="btn btn-primary"
-                          style={{ padding: '6px 10px', fontSize: '0.78rem', background: '#10b981', borderColor: '#10b981' }}
-                          title="Setujui sesuai tanggal yang diusulkan OPD"
-                        >
-                          <Check size={13} />
-                          <span>Setujui</span>
-                        </button>
-
-                        <button
-                          onClick={() => handleOpenRescheduleModal(item)}
-                          className="btn btn-outline-primary"
-                          style={{ padding: '6px 10px', fontSize: '0.78rem' }}
-                          title="Atur ulang tanggal pembinaan BPS"
-                        >
-                          <RefreshCw size={13} />
-                          <span>Atur Ulang Tanggal</span>
-                        </button>
-                      </>
-                    )}
-
-                    {/* Next step workflow for BPS */}
-                    {isBpsUser && item.status === 'Disetujui' && (
-                      <button
-                        onClick={() => handleBpsNextStatus(item.id, 'Dalam Proses')}
-                        className="btn btn-primary"
-                        style={{ padding: '6px 10px', fontSize: '0.78rem' }}
-                      >
-                        Mulai Pembinaan
-                      </button>
-                    )}
-
-                    {isBpsUser && item.status === 'Dalam Proses' && (
-                      <button
-                        onClick={() => handleBpsNextStatus(item.id, 'Selesai')}
-                        className="btn btn-secondary"
-                        style={{ padding: '6px 10px', fontSize: '0.78rem', color: 'var(--accent-green)' }}
-                      >
-                        Tandai Selesai
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
 
       {/* OPD Modal Form (Tambah / Edit) */}
       <Modal
         isOpen={isFormModalOpen}
         onClose={() => { setIsFormModalOpen(false); resetOpdForm(); }}
-        title={editingItem ? 'Edit Permohonan Pembinaan OPD' : 'Form Pengajuan Pembinaan Statistik Sektoral'}
+        title={editingItem ? 'Ubah Permohonan Pembinaan' : 'Form Pengajuan Pembinaan Statistik Sektoral'}
       >
         <form onSubmit={handleSaveOpdForm}>
           <div className="form-group">
-            <label className="form-label">Instansi / OPD Pemohon</label>
-            <select
-              className="form-select"
+            <label className="form-label" id="label-opd-pemohon">Instansi / OPD Pemohon</label>
+            <PilihCari
+              labelId="label-opd-pemohon"
+              opsi={opdList.map(opd => ({ value: opd.id, label: opd.nama, sub: opd.kode }))}
               value={formData.opdId}
-              onChange={(e) => setFormData({ ...formData, opdId: e.target.value })}
-              required
-            >
-              {opdList.map(opd => (
-                <option key={opd.id} value={opd.id}>{opd.nama} ({opd.kode})</option>
-              ))}
-            </select>
+              onChange={(id) => setFormData({ ...formData, opdId: id })}
+              placeholder="Ketik nama atau kode instansi"
+              kosong="Instansi tidak ditemukan"
+            />
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
@@ -679,7 +604,7 @@ export default function Permohonan({
       <Modal
         isOpen={isRescheduleModalOpen}
         onClose={() => { setIsRescheduleModalOpen(false); setRescheduleItem(null); }}
-        title={`Atur Ulang Tanggal Pembinaan BPS - (${rescheduleItem?.id})`}
+        title="Atur Tanggal Pembinaan"
       >
         {rescheduleItem && (
           <form onSubmit={handleSaveReschedule}>
@@ -752,7 +677,7 @@ export default function Permohonan({
       <Modal
         isOpen={!!detailItem}
         onClose={() => setDetailItem(null)}
-        title={`Rincian Permohonan Pembinaan - ${detailItem?.id}`}
+        title="Rincian Permohonan"
       >
         {detailItem && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>

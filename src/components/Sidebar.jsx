@@ -5,7 +5,7 @@ import {
   FilePlus,
   History,
   FileText,
-  Database,
+  FileSpreadsheet,
   GitMerge,
   BookOpen,
   ShieldCheck,
@@ -42,7 +42,7 @@ export default function Sidebar({
     { id: 'permohonan', label: 'Layanan Pembinaan', icon: FilePlus, perm: 'submitPembinaan' },
     { id: 'riwayat', label: 'Riwayat Pembinaan', icon: History, requireInternal: true },
     { id: 'kompromin', label: 'Repository Kompromin', icon: FileText },
-    { id: 'dataSektoral', label: 'Aliran Data OPD', icon: Database },
+    { id: 'aliranExcel', label: 'Aliran Data OPD', icon: FileSpreadsheet },
     { id: 'knowledgeBase', label: 'Knowledgebase', icon: BookOpen },
     { id: 'roleManagement', label: 'Manajemen Role & Pengguna', icon: ShieldCheck, perm: 'manageRoles', isSpecial: true }
   ];
@@ -57,7 +57,7 @@ export default function Sidebar({
     }
     if (currentRole?.id === 'role-publik') {
       // Guest role hides internal submission & history modules
-      if (item.id === 'permohonan' || item.id === 'riwayat') return false;
+      if (item.id === 'permohonan' || item.id === 'riwayat' || item.id === 'aliranExcel') return false;
     }
     return true;
   });

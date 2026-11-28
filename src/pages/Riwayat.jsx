@@ -1,32 +1,30 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Modal from '../components/Modal';
 import {
-  History,
-  Printer,
-  Search,
-  FileText,
-  CheckCircle2,
-  Clock,
-  Calendar,
-  Inbox,
+  Building2,
+  CalendarDays,
   Check,
-  RefreshCw,
-  FileCheck,
+  ChevronLeft,
+  ChevronRight,
+  FileText,
+  History,
   Image as ImageIcon,
-  PlusCircle,
-  Save,
-  Upload,
-  Eye,
+  MapPin,
+  NotebookPen,
+  Search,
   Trash2,
-  Filter,
-  Maximize2,
-  Layers,
-  X,
-  MoreVertical,
-  RotateCcw
+  Upload,
+  User,
+  X
 } from 'lucide-react';
-import { formatDateIndo, printElement, compressImageFile, formatBytes } from '../utils/helpers';
+import { TAHAP, INFO_STATUS, PILIHAN_STATUS as RINGKASAN, labelStatus, tanggalKegiatan, adaNotulen } from '../utils/statusPembinaan';
+import { formatDateIndo, compressImageFile, formatBytes } from '../utils/helpers';
 import { upsertPembinaanToSupabase, deletePembinaanFromSupabase, upsertGalleryToSupabase, deleteGalleryFromSupabase } from '../services/supabaseService';
+
+const namaBulan = (iso) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? 'Tanpa tanggal' : d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+};
 
 export default function Riwayat({
   pembinaanList = [],
@@ -38,110 +36,77 @@ export default function Riwayat({
   currentPermissions
 }) {
   const isBpsUser = currentRole?.id === 'role-admin' || currentRole?.id === 'role-ketua-tim' || Boolean(currentPermissions.approvePembinaan);
-  const [activeTabMode, setActiveTabMode] = useState('history'); // 'history' | 'gallery'
-  const [activeMenuId, setActiveMenuId] = useState(null);
-
+  const [mode, setMode] = useState('kegiatan');
   const [searchTerm, setSearchTerm] = useState('');
   const [filterOpd, setFilterOpd] = useState('ALL');
   const [filterStatus, setFilterStatus] = useState('ALL');
+  const [detailId, setDetailId] = useState(null);
+  const [pesan, setPesan] = useState('');
 
-  // Lightbox Album Carousel State
-  const [lightboxAlbum, setLightboxAlbum] = useState(null); // { photos: [], currentIndex: 0, title: '', opdNama: '', tanggal: '', keterangan: '' }
-
-  // Modal Lengkapi History (BPS)
+  const [lightboxAlbum, setLightboxAlbum] = useState(null);
   const [isCompleteModalOpen, setIsCompleteModalOpen] = useState(false);
   const [targetItem, setTargetItem] = useState(null);
-  const [completionData, setCompletionData] = useState({
-    notulen: '',
-    catatanBps: '',
-    fotoList: [], // array of { id, url, fileName, caption }
-    notulenDocUrl: '',
-    notulenFileName: ''
-  });
-
-  // Modal Upload Multi-Foto Galeri
+  const [completionData, setCompletionData] = useState({ notulen: '', catatanBps: '', fotoList: [], notulenDocUrl: '', notulenFileName: '' });
   const [isUploadGalleryModalOpen, setIsUploadGalleryModalOpen] = useState(false);
   const [galleryFormData, setGalleryFormData] = useState({
-    pembinaanId: '',
-    judulKegiatan: '',
-    opdId: opdList[0]?.id || '',
-    tanggal: new Date().toISOString().split('T')[0],
-    keterangan: '',
-    photos: [] // array of { url, name }
+    pembinaanId: '', judulKegiatan: '', opdId: opdList[0]?.id || '', tanggal: new Date().toISOString().split('T')[0], keterangan: '', photos: []
   });
 
-  const handleOpenUploadGalleryModal = (preselectPemId = '') => {
-    const targetPem = pembinaanList.find(p => p.id === preselectPemId) || pembinaanList[0];
-    if (targetPem) {
-      setGalleryFormData({
-        pembinaanId: targetPem.id,
-        judulKegiatan: targetPem.topik,
-        opdId: targetPem.opdId,
-        tanggal: targetPem.tanggalPelaksanaan && targetPem.tanggalPelaksanaan !== '-' ? targetPem.tanggalPelaksanaan : targetPem.tanggalUsulan,
-        keterangan: targetPem.notulen && targetPem.notulen !== 'Menunggu persetujuan tim pembina BPS.' ? targetPem.notulen : `Dokumentasi kegiatan pembinaan ${targetPem.jenis} bersama ${targetPem.opdNama}`,
-        photos: []
-      });
-    } else {
-      setGalleryFormData({
-        pembinaanId: '',
-        judulKegiatan: '',
-        opdId: opdList[0]?.id || '',
-        tanggal: new Date().toISOString().split('T')[0],
-        keterangan: '',
-        photos: []
-      });
+  useEffect(() => {
+    if (!pesan) return undefined;
+    const t = setTimeout(() => setPesan(''), 6000);
+    return () => clearTimeout(t);
+  }, [pesan]);
+
+  // Panah kiri/kanan untuk berpindah foto saat album terbuka.
+  useEffect(() => {
+    if (!lightboxAlbum || lightboxAlbum.photos.length < 2) return undefined;
+    const tombol = (e) => {
+      if (e.key === 'ArrowLeft') handlePrevPhoto();
+      if (e.key === 'ArrowRight') handleNextPhoto();
+    };
+    document.addEventListener('keydown', tombol);
+    return () => document.removeEventListener('keydown', tombol);
+  });
+
+  const kata = searchTerm.trim().toLowerCase();
+  const cocokCari = (teks) => teks.some((t) => (t || '').toLowerCase().includes(kata));
+
+  const filteredHistory = useMemo(() => pembinaanList
+    .filter((it) => !kata || cocokCari([it.opdNama, it.topik, it.jenis, it.pembinaBPS, it.notulen, it.lokasi]))
+    .filter((it) => filterOpd === 'ALL' || it.opdId === filterOpd)
+    .filter((it) => filterStatus === 'ALL' || it.status === filterStatus)
+    .sort((a, b) => {
+      const selisih = new Date(tanggalKegiatan(b)) - new Date(tanggalKegiatan(a));
+      return selisih;
+    }), [pembinaanList, kata, filterOpd, filterStatus]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const grupBulan = useMemo(() => {
+    const grup = [];
+    for (const it of filteredHistory) {
+      const nama = namaBulan(tanggalKegiatan(it));
+      if (!grup.length || grup[grup.length - 1].nama !== nama) grup.push({ nama, isi: [] });
+      grup[grup.length - 1].isi.push(it);
     }
-    setIsUploadGalleryModalOpen(true);
-  };
+    return grup;
+  }, [filteredHistory]);
 
-  // Filtered History list
-  const filteredHistory = pembinaanList.filter(item => {
-    const matchSearch = item.opdNama.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                        item.topik.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                        item.jenis.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                        (item.pembinaBPS || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-                        (item.notulen || '').toLowerCase().includes(searchTerm.toLowerCase());
-    const matchOpd = filterOpd === 'ALL' || item.opdId === filterOpd;
-    const matchStatus = filterStatus === 'ALL' || item.status === filterStatus;
-    return matchSearch && matchOpd && matchStatus;
-  });
+  const filteredGallery = galleryList
+    .filter((p) => !kata || cocokCari([p.judulKegiatan, p.opdNama, p.keterangan]))
+    .filter((p) => filterOpd === 'ALL' || p.opdId === filterOpd);
 
-  const isFiltered = searchTerm.trim() !== '' || filterOpd !== 'ALL' || filterStatus !== 'ALL';
-
+  const hitungStatus = (status) => (status === 'ALL' ? pembinaanList.length : pembinaanList.filter((p) => p.status === status).length);
+  const isFiltered = kata !== '' || filterOpd !== 'ALL' || filterStatus !== 'ALL';
   const handleResetFilters = () => {
     setSearchTerm('');
     setFilterOpd('ALL');
     setFilterStatus('ALL');
   };
 
-  // Filtered Gallery list
-  const filteredGallery = galleryList.filter(photo => {
-    const matchSearch = photo.judulKegiatan.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                        photo.opdNama.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                        photo.keterangan.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchOpd = filterOpd === 'ALL' || photo.opdId === filterOpd;
-    return matchSearch && matchOpd;
-  });
-
-  const getStatusBadge = (status) => {
-    switch (status) {
-      case 'Selesai': return { cls: 'badge-success', icon: <CheckCircle2 size={11} /> };
-      case 'Dalam Proses': return { cls: 'badge-warning', icon: <Clock size={11} /> };
-      case 'Disetujui': return { cls: 'badge-info', icon: <Check size={11} /> };
-      case 'Menunggu Persetujuan':
-      default: return { cls: 'badge-primary', icon: <RefreshCw size={11} /> };
-    }
-  };
-
   const getPhotosFromItem = (item) => {
     if (item.fotoList && item.fotoList.length > 0) return item.fotoList;
     if (item.dokumentasiUrl) {
-      return [{
-        id: `f-${item.id}`,
-        url: item.dokumentasiUrl,
-        fileName: item.dokumentasiFileName || 'foto_dokumentasi.jpg',
-        caption: item.topik
-      }];
+      return [{ id: `f-${item.id}`, url: item.dokumentasiUrl, fileName: item.dokumentasiFileName || 'foto_dokumentasi.jpg', caption: item.topik }];
     }
     return [];
   };
@@ -149,1043 +114,590 @@ export default function Riwayat({
   const openLightboxAlbum = (photos, initialIndex = 0, meta = {}) => {
     if (!photos || photos.length === 0) return;
     setLightboxAlbum({
-      photos: photos.map(p => typeof p === 'string' ? { url: p } : p),
+      photos: photos.map((p) => (typeof p === 'string' ? { url: p } : p)),
       currentIndex: initialIndex,
-      title: meta.topik || meta.judulKegiatan || 'Dokumentasi Kegiatan',
-      opdNama: meta.opdNama || 'OPD Pasaman',
+      title: meta.topik || meta.judulKegiatan || 'Dokumentasi kegiatan',
+      opdNama: meta.opdNama || '',
       tanggal: meta.tanggalPelaksanaan || meta.tanggal || '',
-      keterangan: meta.notulen || meta.keterangan || ''
+      keterangan: adaNotulen(meta) ? meta.notulen : meta.keterangan || ''
     });
   };
+  const handlePrevPhoto = () => setLightboxAlbum((p) => p && ({ ...p, currentIndex: p.currentIndex > 0 ? p.currentIndex - 1 : p.photos.length - 1 }));
+  const handleNextPhoto = () => setLightboxAlbum((p) => p && ({ ...p, currentIndex: p.currentIndex < p.photos.length - 1 ? p.currentIndex + 1 : 0 }));
 
-  const handlePrevPhoto = () => {
-    if (!lightboxAlbum) return;
-    setLightboxAlbum(prev => ({
-      ...prev,
-      currentIndex: prev.currentIndex > 0 ? prev.currentIndex - 1 : prev.photos.length - 1
-    }));
-  };
-
-  const handleNextPhoto = () => {
-    if (!lightboxAlbum) return;
-    setLightboxAlbum(prev => ({
-      ...prev,
-      currentIndex: prev.currentIndex < prev.photos.length - 1 ? prev.currentIndex + 1 : 0
-    }));
+  const handleOpenUploadGalleryModal = (preselectPemId = '') => {
+    const targetPem = pembinaanList.find((p) => p.id === preselectPemId);
+    setGalleryFormData(targetPem
+      ? {
+        pembinaanId: targetPem.id,
+        judulKegiatan: targetPem.topik,
+        opdId: targetPem.opdId,
+        tanggal: tanggalKegiatan(targetPem),
+        keterangan: adaNotulen(targetPem) ? targetPem.notulen : `Dokumentasi kegiatan ${targetPem.jenis} bersama ${targetPem.opdNama}`,
+        photos: []
+      }
+      : { pembinaanId: '', judulKegiatan: '', opdId: opdList[0]?.id || '', tanggal: new Date().toISOString().split('T')[0], keterangan: '', photos: [] });
+    setIsUploadGalleryModalOpen(true);
   };
 
   const handleOpenCompleteModal = (item) => {
     setTargetItem(item);
-    const existingPhotos = getPhotosFromItem(item);
     setCompletionData({
-      notulen: item.notulen && item.notulen !== 'Menunggu persetujuan tim pembina BPS.' ? item.notulen : '',
+      notulen: adaNotulen(item) ? item.notulen : '',
       catatanBps: item.catatanBps && item.catatanBps !== '-' ? item.catatanBps : '',
-      fotoList: existingPhotos,
-      notulenDocUrl: item.notulenDocUrl || '/docs/berita_acara_pembinaan.pdf',
-      notulenFileName: item.notulenFileName || 'berita_acara_pembinaan.pdf'
+      fotoList: getPhotosFromItem(item),
+      notulenDocUrl: item.notulenDocUrl || '',
+      notulenFileName: item.notulenFileName || ''
     });
     setIsCompleteModalOpen(true);
   };
 
-  // Upload Multi-Foto Handler for History Modal (Automatic Compression)
+  const kompresFoto = async (files) => {
+    const hasil = [];
+    for (let i = 0; i < files.length; i += 1) {
+      const file = files[i];
+      const res = await compressImageFile(file, 1200, 1200, 0.72);
+      hasil.push({
+        id: `foto-${Date.now()}-${i}`,
+        url: res.compressedUrl || URL.createObjectURL(file),
+        fileName: file.name,
+        name: file.name,
+        caption: file.name,
+        ukuranAkhir: res.compressedSize,
+        originalSize: res.originalSize,
+        compressedSize: res.compressedSize,
+        ratio: res.ratio
+      });
+    }
+    return hasil;
+  };
+
   const handleMultiPhotoFileChange = async (e) => {
     const files = Array.from(e.target.files);
-    if (files.length === 0) return;
-
-    for (let index = 0; index < files.length; index++) {
-      const file = files[index];
-      const res = await compressImageFile(file, 1200, 1200, 0.72);
-      const photoUrl = res.compressedUrl || URL.createObjectURL(file);
-
-      setCompletionData(prev => ({
-        ...prev,
-        fotoList: [
-          ...prev.fotoList,
-          {
-            id: `foto-${Date.now()}-${index}`,
-            url: photoUrl,
-            fileName: file.name,
-            caption: res.isCompressed
-              ? `${file.name} (Terkompres ${res.ratio}% - ${formatBytes(res.compressedSize)})`
-              : file.name,
-            originalSize: res.originalSize,
-            compressedSize: res.compressedSize,
-            ratio: res.ratio
-          }
-        ]
-      }));
-    }
+    if (!files.length) return;
+    const baru = await kompresFoto(files);
+    setCompletionData((prev) => ({ ...prev, fotoList: [...prev.fotoList, ...baru] }));
+    e.target.value = '';
   };
 
-  const handleRemovePhotoFromCompletion = (indexToRemove) => {
-    setCompletionData(prev => ({
-      ...prev,
-      fotoList: prev.fotoList.filter((_, idx) => idx !== indexToRemove)
-    }));
-  };
-
-  // Upload Notulen PDF handler
   const handleNotulenFileChange = (e) => {
     const file = e.target.files[0];
     if (!file) return;
-
-    const objectUrl = URL.createObjectURL(file);
-    setCompletionData(prev => ({
-      ...prev,
-      notulenDocUrl: objectUrl,
-      notulenFileName: file.name
-    }));
+    setCompletionData((prev) => ({ ...prev, notulenDocUrl: URL.createObjectURL(file), notulenFileName: file.name }));
   };
 
   const handleSaveCompletion = (e) => {
     e.preventDefault();
     if (!targetItem) return;
-
     const nowStamp = new Date().toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' });
     const logEntry = {
       tanggalPerubahan: nowStamp,
       diubahOleh: 'Tim Statistik Sektoral BPS',
       tanggalUsulanOPD: targetItem.tanggalUsulan,
       tanggalDitetapkanBPS: targetItem.tanggalPelaksanaan,
-      catatanPerubahan: `BPS melengkapi berkas notulen, ${completionData.fotoList.length} foto dokumentasi kegiatan (terkompresi), dan hasil akhir pembinaan.`
+      catatanPerubahan: `BPS mencatat hasil pembinaan dan ${completionData.fotoList.length} foto dokumentasi.`
     };
-
-    const firstPhotoUrl = completionData.fotoList[0]?.url || targetItem.dokumentasiUrl || '';
-    const firstPhotoFileName = completionData.fotoList[0]?.fileName || targetItem.dokumentasiFileName || '';
-
     let completedEntry = null;
-    const updatedList = pembinaanList.map(it => {
-      if (it.id === targetItem.id) {
-        completedEntry = {
-          ...it,
-          notulen: completionData.notulen,
-          catatanBps: completionData.catatanBps,
-          fotoList: completionData.fotoList,
-          dokumentasiUrl: firstPhotoUrl,
-          dokumentasiFileName: firstPhotoFileName,
-          notulenDocUrl: completionData.notulenDocUrl,
-          notulenFileName: completionData.notulenFileName,
-          status: 'Selesai',
-          riwayatPerubahan: [logEntry, ...(it.riwayatPerubahan || [])]
-        };
-        return completedEntry;
-      }
-      return it;
+    const updatedList = pembinaanList.map((it) => {
+      if (it.id !== targetItem.id) return it;
+      completedEntry = {
+        ...it,
+        notulen: completionData.notulen,
+        catatanBps: completionData.catatanBps,
+        fotoList: completionData.fotoList,
+        dokumentasiUrl: completionData.fotoList[0]?.url || it.dokumentasiUrl || '',
+        dokumentasiFileName: completionData.fotoList[0]?.fileName || it.dokumentasiFileName || '',
+        notulenDocUrl: completionData.notulenDocUrl,
+        notulenFileName: completionData.notulenFileName,
+        status: 'Selesai',
+        riwayatPerubahan: [logEntry, ...(it.riwayatPerubahan || [])]
+      };
+      return completedEntry;
     });
-
     if (setPembinaanList) setPembinaanList(updatedList);
     if (completedEntry) upsertPembinaanToSupabase(completedEntry);
 
-    // Also push uploaded photos to Galeri
-    if (completionData.fotoList.length > 0 && setGalleryList) {
-      const newGalItems = completionData.fotoList.map((pt, i) => ({
+    const fotoBaru = completionData.fotoList.filter((pt) => !(targetItem.fotoList || []).some((lama) => lama.url === pt.url));
+    if (fotoBaru.length && setGalleryList) {
+      const items = fotoBaru.map((pt, i) => ({
         id: `gal-${targetItem.id}-${Date.now()}-${i}`,
         pembinaanId: targetItem.id,
         judulKegiatan: targetItem.topik,
         opdId: targetItem.opdId,
         opdNama: targetItem.opdNama,
-        tanggal: targetItem.tanggalPelaksanaan && targetItem.tanggalPelaksanaan !== '-' ? targetItem.tanggalPelaksanaan : new Date().toISOString().split('T')[0],
-        keterangan: completionData.notulen || 'Dokumentasi foto kegiatan pembinaan statistik sektoral.',
+        tanggal: tanggalKegiatan(targetItem),
+        keterangan: completionData.notulen || 'Dokumentasi kegiatan pembinaan statistik sektoral.',
         fotoUrl: pt.url,
         fotoFileName: pt.fileName || 'foto_kegiatan.jpg'
       }));
-      setGalleryList([...newGalItems, ...galleryList]);
-      newGalItems.forEach(item => upsertGalleryToSupabase(item));
+      setGalleryList([...items, ...galleryList]);
+      items.forEach((it) => upsertGalleryToSupabase(it));
     }
-
     setIsCompleteModalOpen(false);
     setTargetItem(null);
-    alert(`Berhasil menyimpan notulen & ${completionData.fotoList.length} foto terkompresi ke album kegiatan!`);
+    setPesan(`Hasil pembinaan "${targetItem.topik}" tersimpan. Status berubah menjadi Selesai.`);
   };
 
-  // Upload Multi-Foto Galeri Direct Modal Handler (Automatic Compression)
   const handleMultiPhotoUploadGallery = async (e) => {
     const files = Array.from(e.target.files);
-    if (files.length === 0) return;
-
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      const res = await compressImageFile(file, 1200, 1200, 0.72);
-      const photoUrl = res.compressedUrl || URL.createObjectURL(file);
-
-      setGalleryFormData(prev => ({
-        ...prev,
-        photos: [
-          ...prev.photos,
-          {
-            url: photoUrl,
-            name: file.name,
-            originalSize: res.originalSize,
-            compressedSize: res.compressedSize,
-            ratio: res.ratio
-          }
-        ]
-      }));
-    }
+    if (!files.length) return;
+    const baru = await kompresFoto(files);
+    setGalleryFormData((prev) => ({ ...prev, photos: [...prev.photos, ...baru] }));
+    e.target.value = '';
   };
 
   const handleSaveGalleryPhotos = (e) => {
     e.preventDefault();
-    if (galleryFormData.photos.length === 0) {
-      alert('Silakan pilih minimal 1 file foto kegiatan!');
-      return;
-    }
-
-    const targetOpdObj = opdList.find(o => o.id === galleryFormData.opdId);
-    const opdNama = targetOpdObj ? targetOpdObj.nama : 'OPD Pasaman';
-
-    // 1. Create gallery items for Gallery tab
+    if (!galleryFormData.photos.length) return;
+    const opdNama = opdList.find((o) => o.id === galleryFormData.opdId)?.nama || 'OPD Pasaman';
     const newEntries = galleryFormData.photos.map((pt, i) => ({
       id: `gal-${Date.now()}-${i}`,
       pembinaanId: galleryFormData.pembinaanId || 'pem-custom',
       judulKegiatan: galleryFormData.judulKegiatan,
       opdId: galleryFormData.opdId,
-      opdNama: opdNama,
+      opdNama,
       tanggal: galleryFormData.tanggal,
       keterangan: galleryFormData.keterangan,
       fotoUrl: pt.url,
       fotoFileName: pt.name
     }));
-
     if (setGalleryList) {
       setGalleryList([...newEntries, ...galleryList]);
-      newEntries.forEach(item => upsertGalleryToSupabase(item));
+      newEntries.forEach((it) => upsertGalleryToSupabase(it));
     }
-
-    // 2. Link & attach photos to chosen activity in pembinaanList (History tab & Berita Acara)
     if (galleryFormData.pembinaanId && setPembinaanList) {
-      const newPhotoObjects = galleryFormData.photos.map((pt, i) => ({
-        id: `f-${Date.now()}-${i}`,
-        url: pt.url,
-        fileName: pt.name,
-        caption: galleryFormData.judulKegiatan
-      }));
-
-      let targetPemToSave = null;
-      const updatedPembinaan = pembinaanList.map(pem => {
-        if (pem.id === galleryFormData.pembinaanId) {
-          const existingPhotos = pem.fotoList || [];
-          const updatedPhotos = [...existingPhotos, ...newPhotoObjects];
-          targetPemToSave = {
-            ...pem,
-            fotoList: updatedPhotos,
-            dokumentasiUrl: updatedPhotos[0]?.url || pem.dokumentasiUrl,
-            dokumentasiFileName: updatedPhotos[0]?.fileName || pem.dokumentasiFileName
-          };
-          return targetPemToSave;
-        }
-        return pem;
+      const fotoBaru = galleryFormData.photos.map((pt, i) => ({ id: `f-${Date.now()}-${i}`, url: pt.url, fileName: pt.name, caption: galleryFormData.judulKegiatan }));
+      let simpan = null;
+      const updated = pembinaanList.map((pem) => {
+        if (pem.id !== galleryFormData.pembinaanId) return pem;
+        const semua = [...(pem.fotoList || []), ...fotoBaru];
+        simpan = { ...pem, fotoList: semua, dokumentasiUrl: semua[0]?.url || pem.dokumentasiUrl, dokumentasiFileName: semua[0]?.fileName || pem.dokumentasiFileName };
+        return simpan;
       });
-
-      setPembinaanList(updatedPembinaan);
-      if (targetPemToSave) upsertPembinaanToSupabase(targetPemToSave);
+      setPembinaanList(updated);
+      if (simpan) upsertPembinaanToSupabase(simpan);
     }
-
     setIsUploadGalleryModalOpen(false);
-    setGalleryFormData({
-      pembinaanId: '',
-      judulKegiatan: '',
-      opdId: opdList[0]?.id || '',
-      tanggal: new Date().toISOString().split('T')[0],
-      keterangan: '',
-      photos: []
+    setPesan(`${newEntries.length} foto ditambahkan ke dokumentasi "${galleryFormData.judulKegiatan}".`);
+  };
+
+  const handleDeleteGalleryPhoto = (photo) => {
+    if (!window.confirm(`Hapus foto "${photo.judulKegiatan}" dari dokumentasi?`)) return;
+    if (setGalleryList) setGalleryList(galleryList.filter((g) => g.id !== photo.id));
+    deleteGalleryFromSupabase(photo.id);
+    setPesan('Foto dihapus.');
+  };
+
+  const handleDeleteHistoryItem = (item) => {
+    if (!window.confirm(`Hapus kegiatan "${item.topik}" (${item.opdNama}) beserta catatan dan fotonya?\n\nData yang dihapus tidak dapat dikembalikan.`)) return;
+    if (setPembinaanList) {
+      setPembinaanList((prev) => prev.filter((it) => it.id !== item.id));
+      deletePembinaanFromSupabase(item.id);
+    }
+    if (setGalleryList) setGalleryList((prev) => prev.filter((p) => p.pembinaanId !== item.id));
+    setPesan(`Kegiatan "${item.topik}" dihapus.`);
+  };
+
+  const handleDeleteNotulenOnly = (item) => {
+    if (!window.confirm(`Kosongkan hasil pembinaan dan berita acara untuk "${item.topik}"? Status akan kembali menjadi Sedang berjalan.`)) return;
+    const nowStamp = new Date().toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' });
+    let simpan = null;
+    const updated = pembinaanList.map((it) => {
+      if (it.id !== item.id) return it;
+      simpan = {
+        ...it,
+        notulen: '',
+        notulenDocUrl: '',
+        notulenFileName: '',
+        catatanBps: '',
+        status: 'Dalam Proses',
+        riwayatPerubahan: [{ tanggalPerubahan: nowStamp, diubahOleh: 'Admin BPS', catatanPerubahan: 'Hasil pembinaan dan berita acara dikosongkan.' }, ...(it.riwayatPerubahan || [])]
+      };
+      return simpan;
     });
-
-    alert(`Berhasil mengunggah ${newEntries.length} foto dokumentasi ke album kegiatan!`);
+    if (setPembinaanList) setPembinaanList(updated);
+    if (simpan) upsertPembinaanToSupabase(simpan);
+    setIsCompleteModalOpen(false);
+    setTargetItem(null);
+    setPesan('Hasil pembinaan dikosongkan.');
   };
 
-  const handleDeleteGalleryPhoto = (id) => {
-    if (window.confirm('Apakah Anda yakin ingin menghapus foto dokumentasi ini dari galeri?')) {
-      if (setGalleryList) setGalleryList(galleryList.filter(g => g.id !== id));
-      deleteGalleryFromSupabase(id);
-    }
-  };
-
-  const handleDeleteHistoryItem = (itemId, topik, opdNama) => {
-    if (window.confirm(`Apakah Anda yakin ingin menghapus data Rekam Jejak & Notulen kegiatan "${topik}" (${opdNama})?\n\nData yang dihapus tidak dapat dikembalikan.`)) {
-      if (setPembinaanList) {
-        setPembinaanList(prev => prev.filter(item => item.id !== itemId));
-        deletePembinaanFromSupabase(itemId);
-      }
-      if (setGalleryList) {
-        setGalleryList(prev => prev.filter(photo => photo.pembinaanId !== itemId));
-      }
-      alert(`Data rekam jejak "${topik}" berhasil dihapus.`);
-    }
-  };
-
-  const handleDeleteNotulenOnly = (itemId, topik) => {
-    if (window.confirm(`Apakah Anda yakin ingin menghapus / mengosongkan Notulen & Berkas BA untuk kegiatan "${topik}"?`)) {
-      const nowStamp = new Date().toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' });
-      let clearedEntryToSave = null;
-      const updatedList = pembinaanList.map(item => {
-        if (item.id === itemId) {
-          clearedEntryToSave = {
-            ...item,
-            notulen: '',
-            notulenDocUrl: '',
-            notulenFileName: '',
-            catatanBps: '',
-            status: 'Dalam Proses',
-            riwayatPerubahan: [
-              {
-                tanggalPerubahan: nowStamp,
-                diubahOleh: 'Admin BPS',
-                catatanPerubahan: 'Admin BPS menghapus data notulen & berkas berita acara.'
-              },
-              ...(item.riwayatPerubahan || [])
-            ]
-          };
-          return clearedEntryToSave;
-        }
-        return item;
-      });
-      if (setPembinaanList) setPembinaanList(updatedList);
-      if (clearedEntryToSave) upsertPembinaanToSupabase(clearedEntryToSave);
-      alert('Data notulen kegiatan berhasil dihapus.');
-    }
-  };
+  const foto = lightboxAlbum?.photos[lightboxAlbum.currentIndex];
+  const itemDetail = detailId ? pembinaanList.find((p) => p.id === detailId) : null;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-      {/* Header Banner */}
+    <div className="rwy">
       <div className="riwayat-header-banner">
         <div className="riwayat-header-title">
           <h2>Riwayat Pembinaan</h2>
-          <p>
-            Histori rekam jejak, notulen kesepakatan rapat, serta galeri album foto dokumentasi kegiatan pembinaan statistik sektoral BPS & OPD.
-          </p>
+          <p>Catatan setiap kegiatan pembinaan statistik bersama OPD: kapan dilaksanakan, apa hasilnya, dan foto dokumentasinya.</p>
         </div>
-
-        <div className="riwayat-header-actions">
-          {isBpsUser && (
-            <button
-              onClick={() => handleOpenUploadGalleryModal()}
-              className="btn btn-primary"
-              style={{ padding: '8px 16px', fontSize: '0.84rem' }}
-            >
-              <Upload size={15} />
-              <span>Upload Album Foto Galeri</span>
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Control Bar: Segmented Tabs & Filters */}
-      <div className="riwayat-controls-bar" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', padding: '1rem' }}>
-        {/* Top Row: Segmented Switch + Reset Filter Button */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', width: '100%' }}>
-          <div className="segmented-tabs">
-            <button
-              onClick={() => setActiveTabMode('history')}
-              className={`segmented-tab-btn ${activeTabMode === 'history' ? 'active' : ''}`}
-            >
-              <History size={15} />
-              <span>Rekam Jejak Pembinaan ({filteredHistory.length})</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTabMode('gallery')}
-              className={`segmented-tab-btn ${activeTabMode === 'gallery' ? 'active' : ''}`}
-            >
-              <ImageIcon size={15} />
-              <span>Galeri Foto ({filteredGallery.length})</span>
+        {isBpsUser && (
+          <div className="riwayat-header-actions">
+            <button type="button" onClick={() => handleOpenUploadGalleryModal()} className="btn btn-secondary">
+              <Upload size={16} aria-hidden="true" /> Tambah Foto Dokumentasi
             </button>
           </div>
+        )}
+      </div>
 
-          {isFiltered && (
-            <button
-              onClick={handleResetFilters}
-              className="btn btn-secondary"
-              style={{ padding: '5px 12px', fontSize: '0.75rem', gap: '4px' }}
-              title="Reset Semua Filter"
-            >
-              <RotateCcw size={12} />
-              <span>Reset Filter</span>
-            </button>
-          )}
+      {pesan && (
+        <div className="rwy-pesan" role="status">
+          <Check size={16} aria-hidden="true" /> <span>{pesan}</span>
+          <button type="button" className="rwy-pesan-tutup" onClick={() => setPesan('')} aria-label="Tutup pesan"><X size={14} aria-hidden="true" /></button>
         </div>
+      )}
 
-        {/* Bottom Row: Filter Controls */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', width: '100%' }}>
-          {/* Search Input */}
-          <div style={{ position: 'relative', flex: '1 1 220px', minWidth: '180px' }}>
-            <Search size={14} color="var(--text-muted)" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }} />
-            <input
-              type="text"
-              className="form-input"
-              placeholder="Cari topik, OPD, atau pembina..."
-              style={{ paddingLeft: '32px', paddingRight: searchTerm ? '28px' : '10px', fontSize: '0.8rem', height: '36px', width: '100%' }}
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
+      <div className="rwy-panel rwy-saring">
+        <div className="segmented-tabs" role="tablist" aria-label="Tampilan">
+          <button type="button" role="tab" aria-selected={mode === 'kegiatan'} className={`segmented-tab-btn ${mode === 'kegiatan' ? 'active' : ''}`} onClick={() => setMode('kegiatan')}>
+            <History size={15} aria-hidden="true" /> Kegiatan ({filteredHistory.length})
+          </button>
+          <button type="button" role="tab" aria-selected={mode === 'foto'} className={`segmented-tab-btn ${mode === 'foto' ? 'active' : ''}`} onClick={() => setMode('foto')}>
+            <ImageIcon size={15} aria-hidden="true" /> Foto ({filteredGallery.length})
+          </button>
+        </div>
+        <div className="rwy-saring-baris">
+          <div className="rwy-cari">
+            <Search size={18} aria-hidden="true" />
+            <input type="search" className="form-input" placeholder="Cari kegiatan atau OPD" aria-label="Cari kegiatan atau OPD"
+              value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
             {searchTerm && (
-              <button
-                type="button"
-                onClick={() => setSearchTerm('')}
-                style={{ position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, color: 'var(--text-muted)' }}
-              >
-                <X size={13} />
-              </button>
+              <button type="button" className="rwy-cari-hapus" onClick={() => setSearchTerm('')} aria-label="Hapus pencarian"><X size={16} aria-hidden="true" /></button>
             )}
           </div>
-
-          {/* OPD Filter */}
-          <div style={{ flex: '1 1 180px', minWidth: '160px' }}>
-            <select
-              className="form-select"
-              style={{ width: '100%', padding: '6px 10px', fontSize: '0.8rem', height: '36px' }}
-              value={filterOpd}
-              onChange={(e) => setFilterOpd(e.target.value)}
-            >
-              <option value="ALL">Semua Instansi OPD</option>
-              {opdList.map(opd => (
-                <option key={opd.id} value={opd.id}>{opd.kode} - {opd.nama}</option>
-              ))}
+          <select className="form-select rwy-pilih" aria-label="Saring instansi" value={filterOpd} onChange={(e) => setFilterOpd(e.target.value)}>
+            <option value="ALL">Semua instansi</option>
+            {opdList.map((o) => <option key={o.id} value={o.id}>{o.nama}</option>)}
+          </select>
+          {mode === 'kegiatan' && (
+            <select className="form-select rwy-pilih" aria-label="Saring status" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
+              {RINGKASAN.map((r) => <option key={r.status} value={r.status}>{r.label} ({hitungStatus(r.status)})</option>)}
             </select>
-          </div>
-
-          {/* Status Filter (applicable on history tab) */}
-          {activeTabMode === 'history' && (
-            <div style={{ flex: '1 1 150px', minWidth: '130px' }}>
-              <select
-                className="form-select"
-                style={{ width: '100%', padding: '6px 10px', fontSize: '0.8rem', height: '36px' }}
-                value={filterStatus}
-                onChange={(e) => setFilterStatus(e.target.value)}
-              >
-                <option value="ALL">Semua Status</option>
-                <option value="Selesai">Selesai</option>
-                <option value="Dalam Proses">Dalam Proses</option>
-                <option value="Disetujui">Disetujui</option>
-                <option value="Menunggu Persetujuan">Menunggu Persetujuan</option>
-              </select>
-            </div>
           )}
         </div>
+        {isFiltered && (
+          <p className="rwy-hitungan">
+            {mode === 'kegiatan' ? `${filteredHistory.length} dari ${pembinaanList.length} kegiatan` : `${filteredGallery.length} dari ${galleryList.length} foto`}
+            <button type="button" className="rwy-tautan" onClick={handleResetFilters}>Tampilkan semua</button>
+          </p>
+        )}
       </div>
 
-      {/* TAB 1: HISTORI REKAM JEJAK & NOTULEN */}
-      {activeTabMode === 'history' && (
-        <>
-          {filteredHistory.length === 0 ? (
-            <div className="glass-card empty-state">
-              <div className="empty-state-icon"><Inbox size={24} /></div>
-              <span className="empty-state-title">{searchTerm ? 'Tidak ditemukan' : 'Belum ada riwayat'}</span>
-              <span className="empty-state-desc">
-                {searchTerm
-                  ? `Tidak ada hasil untuk "${searchTerm}". Coba kata kunci lain.`
-                  : 'Belum ada catatan pembinaan yang tercatat di sistem.'}
-              </span>
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              {filteredHistory.map(item => {
-                const badge = getStatusBadge(item.status);
-                const photos = getPhotosFromItem(item);
-
-                return (
-                  <div key={item.id} className="riwayat-card">
-                    {/* Header Row: Title, OPD Name & Badges */}
-                    <div className="riwayat-card-header">
-                      <div className="riwayat-card-title-group">
-                        <h3>{item.topik}</h3>
-                        <div className="riwayat-opd-tag">
-                          <span>{item.opdNama}</span>
-                        </div>
-                      </div>
-
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                        <span className="badge badge-primary" style={{ fontSize: '0.72rem', fontWeight: 700 }}>{item.id}</span>
-                        <span className={`badge ${badge.cls}`} style={{ fontSize: '0.72rem' }}>
-                          {badge.icon}
-                          {item.status}
-                        </span>
-                        <span className="badge badge-secondary" style={{ fontSize: '0.72rem' }}>{item.jenis}</span>
-                      </div>
-                    </div>
-
-                    {/* Notulen & Kesepakatan Box */}
-                    <div className="notulen-box">
-                      <div className="notulen-box-header">
-                        <span className="notulen-box-title">Notulen & Kesepakatan Pembinaan</span>
-                        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                          Pelaksanaan: {item.tanggalPelaksanaan && item.tanggalPelaksanaan !== '-' ? formatDateIndo(item.tanggalPelaksanaan) : formatDateIndo(item.tanggalUsulan)}
-                        </span>
-                      </div>
-                      <p className="notulen-box-text">
-                        {item.notulen && item.notulen !== 'Menunggu persetujuan tim pembina BPS.'
-                          ? item.notulen
-                          : 'Belum ada notulen resmi dari BPS.'}
-                      </p>
-                    </div>
-
-                    {/* Multi-Photo Album Preview Bar */}
-                    {photos.length > 0 && (
-                      <div className="photo-preview-bar">
-                        <div className="photo-thumbnails-grid">
-                          <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px', marginRight: '4px' }}>
-                            <ImageIcon size={14} color="var(--primary)" />
-                            Album ({photos.length})
-                          </span>
-                          {photos.slice(0, 4).map((pt, idx) => (
-                            <div
-                              key={pt.id || idx}
-                              className="photo-thumbnail"
-                              onClick={() => openLightboxAlbum(photos, idx, item)}
-                              title="Klik untuk perbesar foto"
-                            >
-                              <img src={pt.url} alt={pt.caption || 'Dokumentasi'} />
-                              {idx === 3 && photos.length > 4 && (
-                                <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.65)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '0.78rem' }}>
-                                  +{photos.length - 3}
-                                </div>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => openLightboxAlbum(photos, 0, item)}
-                          style={{ background: 'none', border: 'none', color: 'var(--primary-hover)', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer' }}
-                        >
-                          Lihat Carousel &rarr;
-                        </button>
-                      </div>
-                    )}
-
-                    {/* Bottom Metadata & Simplified Action Bar */}
-                    <div className="riwayat-meta-bar">
-                      <div style={{ display: 'flex', gap: '14px', fontSize: '0.78rem', color: 'var(--text-muted)', flexWrap: 'wrap' }}>
-                        <span>Pembina: <strong style={{ color: 'var(--text-main)' }}>{item.pembinaBPS}</strong></span>
-                        <span>PIC OPD: <strong style={{ color: 'var(--text-main)' }}>{item.namaPIC || item.perwakilanOPD}</strong></span>
-                      </div>
-
-                      <div className="riwayat-action-buttons">
-                        {isBpsUser && (
-                          <button
-                            onClick={() => handleOpenCompleteModal(item)}
-                            className="btn btn-outline-primary"
-                            style={{ padding: '6px 12px', fontSize: '0.78rem' }}
-                          >
-                            <PlusCircle size={13} />
-                            <span>Lengkapi Notulen</span>
-                          </button>
-                        )}
-
-                        <button
-                          onClick={() => handleOpenUploadGalleryModal(item.id)}
-                          className="btn btn-secondary"
-                          style={{ padding: '6px 12px', fontSize: '0.78rem' }}
-                        >
-                          <Upload size={13} />
-                          <span>+ Upload Foto</span>
-                        </button>
-
-                        {isBpsUser && (
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteHistoryItem(item.id, item.topik, item.opdNama)}
-                            className="btn btn-secondary"
-                            style={{ padding: '6px 10px', fontSize: '0.78rem', color: '#ef4444' }}
-                            title="Hapus Riwayat Pembinaan"
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </>
+      {mode === 'kegiatan' && filteredHistory.length === 0 && (
+        <div className="rwy-panel empty-state">
+          <div className="empty-state-icon">{isFiltered ? <Search size={24} aria-hidden="true" /> : <History size={24} aria-hidden="true" />}</div>
+          <p className="empty-state-title">{isFiltered ? 'Tidak ada kegiatan yang cocok' : 'Belum ada kegiatan pembinaan'}</p>
+          <p className="empty-state-desc">
+            {isFiltered ? 'Coba kata kunci lain, atau tampilkan semua kegiatan.' : 'Kegiatan muncul di sini setelah OPD mengajukan permohonan di menu Layanan Pembinaan.'}
+          </p>
+          {isFiltered && <button type="button" className="btn btn-secondary" onClick={handleResetFilters}>Tampilkan semua kegiatan</button>}
+        </div>
       )}
 
-      {/* TAB 2: GALERI FOTO DOKUMENTASI KEGIATAN */}
-      {activeTabMode === 'gallery' && (
-        <>
-          {filteredGallery.length === 0 ? (
-            <div className="glass-card empty-state">
-              <div className="empty-state-icon"><ImageIcon size={24} /></div>
-              <span className="empty-state-title">Belum ada foto dokumentasi galeri</span>
-              <span className="empty-state-desc">Belum ada foto kegiatan pembinaan yang diunggah. Klik tombol "Upload Album Foto Galeri" di atas.</span>
-            </div>
-          ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.25rem' }}>
-              {filteredGallery.map(photo => (
-                <div key={photo.id} className="glass-card" style={{ padding: '1rem', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  {/* Photo Container */}
-                  <div
-                    style={{ position: 'relative', width: '100%', height: '180px', borderRadius: 'var(--radius-md)', overflow: 'hidden', border: '1px solid var(--border-color)', cursor: 'pointer' }}
-                    onClick={() => openLightboxAlbum([photo], 0, photo)}
-                  >
-                    <img
-                      src={photo.fotoUrl}
-                      alt={photo.judulKegiatan}
-                      style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.3s ease' }}
-                    />
-                    <div style={{ position: 'absolute', top: '8px', left: '8px', zIndex: 2 }}>
-                      <span className="badge badge-primary" style={{ fontSize: '0.68rem' }}>{photo.opdNama}</span>
-                    </div>
-                    <div style={{ position: 'absolute', top: '8px', right: '8px', zIndex: 2 }}>
-                      <span className="badge badge-info" style={{ fontSize: '0.68rem' }}>{formatDateIndo(photo.tanggal)}</span>
-                    </div>
-                    <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.25)', opacity: 0, transition: 'opacity 0.2s ease', display: 'flex', alignItems: 'center', justifyContent: 'center' }} className="photo-hover-overlay">
-                      <Maximize2 size={24} color="#ffffff" />
-                    </div>
+      {mode === 'kegiatan' && grupBulan.map((g) => (
+        <section key={g.nama} className="rwy-bulan" aria-labelledby={`bulan-${g.nama}`}>
+          <h3 id={`bulan-${g.nama}`} className="rwy-bulan-judul">{g.nama}</h3>
+          <ul className="rwy-daftar">
+            {g.isi.map((item) => {
+              const info = INFO_STATUS[item.status] || INFO_STATUS['Menunggu Persetujuan'];
+              const jumlahFoto = getPhotosFromItem(item).length;
+              const tgl = new Date(tanggalKegiatan(item));
+              const valid = !Number.isNaN(tgl.getTime());
+              return (
+                <li key={item.id} className="rwy-kartu">
+                  <div className="rwy-tanggal" aria-hidden="true">
+                    <span className="rwy-tanggal-hari">{valid ? tgl.getDate() : '-'}</span>
+                    <span className="rwy-tanggal-bulan">{valid ? tgl.toLocaleDateString('id-ID', { month: 'short' }) : ''}</span>
                   </div>
-
-                  <div>
-                    <h4 style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-main)', lineHeight: '1.3' }}>
-                      {photo.judulKegiatan}
-                    </h4>
-                    <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '4px', lineHeight: '1.4' }}>
-                      {photo.keterangan}
+                  <div className="rwy-isi">
+                    <div className="rwy-kepala">
+                      <h4 className="rwy-judul">{item.topik}</h4>
+                      <span className={`rwy-status ${info.kelas}`}>{labelStatus(item.status)}</span>
+                    </div>
+                    <p className="rwy-sub">{item.opdNama} · {item.jenis}</p>
+                    <p className={`rwy-cuplikan ${adaNotulen(item) ? '' : 'rwy-cuplikan-kosong'}`}>
+                      {adaNotulen(item) ? item.notulen : 'Hasil pembinaan belum dicatat.'}
                     </p>
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto', paddingTop: '6px', borderTop: '1px solid var(--border-color)' }}>
-                    <button
-                      onClick={() => openLightboxAlbum([photo], 0, photo)}
-                      className="btn btn-secondary"
-                      style={{ padding: '4px 10px', fontSize: '0.74rem' }}
-                    >
-                      <Eye size={12} />
-                      <span>Perbesar Foto</span>
-                    </button>
-
-                    {isBpsUser && (
-                      <button
-                        onClick={() => handleDeleteGalleryPhoto(photo.id)}
-                        className="btn btn-secondary"
-                        style={{ padding: '4px 8px', fontSize: '0.74rem', color: '#ef4444' }}
-                        title="Hapus Foto"
-                      >
-                        <Trash2 size={12} />
+                    <div className="rwy-kaki">
+                      <span className="rwy-sub">
+                        {[item.lokasi, jumlahFoto ? `${jumlahFoto} foto` : null].filter(Boolean).join(' · ')}
+                      </span>
+                      <button type="button" className="btn btn-secondary rwy-btn" onClick={() => setDetailId(item.id)}
+                        aria-label={`Lihat detail ${item.topik}`}>
+                        Lihat detail
                       </button>
-                    )}
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </>
-      )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
 
-      {/* Modal BPS Upload Multi-Foto Galeri */}
-      <Modal
-        isOpen={isUploadGalleryModalOpen}
-        onClose={() => setIsUploadGalleryModalOpen(false)}
-        title="Upload Album Foto Dokumentasi Kegiatan Pembinaan ke Galeri"
-      >
-        <form onSubmit={handleSaveGalleryPhotos}>
-          {/* Dropdown Kegiatan Pembinaan Terkait */}
-          <div className="form-group" style={{ background: 'rgba(59, 130, 246, 0.06)', padding: '12px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-color)' }}>
-            <label className="form-label" style={{ fontWeight: 700, color: 'var(--primary-hover)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Layers size={16} />
-              <span>Pilih Kegiatan Pembinaan yang Telah / Sedang Dilaksanakan</span>
-            </label>
-            <select
-              className="form-select"
-              style={{ fontWeight: 600 }}
-              value={galleryFormData.pembinaanId}
-              onChange={(e) => {
-                const selectedId = e.target.value;
-                const selectedPem = pembinaanList.find(p => p.id === selectedId);
-                if (selectedPem) {
-                  setGalleryFormData(prev => ({
-                    ...prev,
-                    pembinaanId: selectedPem.id,
-                    judulKegiatan: selectedPem.topik,
-                    opdId: selectedPem.opdId,
-                    tanggal: selectedPem.tanggalPelaksanaan && selectedPem.tanggalPelaksanaan !== '-' ? selectedPem.tanggalPelaksanaan : selectedPem.tanggalUsulan,
-                    keterangan: selectedPem.notulen && selectedPem.notulen !== 'Menunggu persetujuan tim pembina BPS.' ? selectedPem.notulen : `Dokumentasi kegiatan pembinaan ${selectedPem.jenis} bersama ${selectedPem.opdNama}`
-                  }));
-                } else {
-                  setGalleryFormData(prev => ({
-                    ...prev,
-                    pembinaanId: '',
-                    judulKegiatan: '',
-                    keterangan: ''
-                  }));
-                }
-              }}
-            >
-              <option value="">-- Pilih Kegiatan Pembinaan dari History --</option>
-              {pembinaanList.map(pem => (
-                <option key={pem.id} value={pem.id}>
-                  [{pem.id}] {pem.opdNama} - {pem.topik} ({pem.status})
-                </option>
-              ))}
-            </select>
-            <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '6px' }}>
-              Memilih kegiatan akan otomatis mengisi judul, OPD, dan tanggal, serta menautkan foto ke album kegiatan & Berita Acara OPD terkait.
+      {itemDetail && (() => {
+        const item = itemDetail;
+        const info = INFO_STATUS[item.status] || INFO_STATUS['Menunggu Persetujuan'];
+        const photos = getPhotosFromItem(item);
+        const tutupDetail = () => setDetailId(null);
+        return (
+          <Modal isOpen onClose={tutupDetail} title={item.topik} className="rwy-modal-detail">
+            <p className="rwy-sub rwy-detail-sub">
+              <Building2 size={14} aria-hidden="true" /> {item.opdNama} · {item.jenis}
+              <span className={`rwy-status ${info.kelas}`}>{labelStatus(item.status)}</span>
             </p>
-          </div>
 
-          <div className="form-group">
-            <label className="form-label">Nama / Judul Kegiatan Pembinaan</label>
-            <input
-              type="text"
-              className="form-input"
-              placeholder="Contoh: Rapat Pembinaan Metadata Komoditas Pertanian 2026"
-              value={galleryFormData.judulKegiatan}
-              onChange={(e) => setGalleryFormData({ ...galleryFormData, judulKegiatan: e.target.value })}
-              required
-            />
-          </div>
+            <ol className="rwy-tahap" aria-label={`Tahap: ${TAHAP[info.tahap - 1]}`}>
+              {TAHAP.map((t, i) => (
+                <li key={t} className={i + 1 < info.tahap ? 'rwy-tahap-lewat' : i + 1 === info.tahap ? 'rwy-tahap-kini' : ''}>
+                  <span className="rwy-tahap-titik" aria-hidden="true">{i + 1 < info.tahap || info.tahap === 4 ? <Check size={11} /> : null}</span>
+                  <span className="rwy-tahap-label">{t}</span>
+                </li>
+              ))}
+            </ol>
+            <p className="rwy-arti">{info.arti}</p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-            <div className="form-group">
-              <label className="form-label">Instansi OPD Pelaksana</label>
-              <select
-                className="form-select"
-                value={galleryFormData.opdId}
-                onChange={(e) => setGalleryFormData({ ...galleryFormData, opdId: e.target.value })}
-                required
-              >
-                {opdList.map(opd => (
-                  <option key={opd.id} value={opd.id}>{opd.nama}</option>
-                ))}
-              </select>
+            <dl className="rwy-info">
+              <div><dt><CalendarDays size={14} aria-hidden="true" /> Tanggal</dt><dd>{formatDateIndo(tanggalKegiatan(item))}{item.waktuPembinaan ? `, ${item.waktuPembinaan}` : ''}</dd></div>
+              {item.lokasi && <div><dt><MapPin size={14} aria-hidden="true" /> Tempat</dt><dd>{item.lokasi}</dd></div>}
+              {item.pembinaBPS && <div><dt><User size={14} aria-hidden="true" /> Pembina BPS</dt><dd>{item.pembinaBPS}</dd></div>}
+              {(item.namaPIC || item.perwakilanOPD) && <div><dt><User size={14} aria-hidden="true" /> Perwakilan OPD</dt><dd>{item.perwakilanOPD || item.namaPIC}</dd></div>}
+            </dl>
+
+            <div className="rwy-hasil">
+              <p className="rwy-hasil-judul">Hasil pembinaan</p>
+              {adaNotulen(item)
+                ? <p className="rwy-hasil-teks">{item.notulen}</p>
+                : <p className="rwy-hasil-kosong">Belum dicatat.{isBpsUser ? ' Tekan "Catat Hasil" setelah kegiatan selesai.' : ' BPS akan mencatatnya setelah kegiatan selesai.'}</p>}
+              {item.catatanBps && item.catatanBps !== '-' && (
+                <p className="rwy-catatan"><strong>Tindak lanjut untuk OPD:</strong> {item.catatanBps}</p>
+              )}
+              {item.notulenDocUrl && item.notulenFileName && (
+                <a className="rwy-tautan" href={item.notulenDocUrl} target="_blank" rel="noreferrer">
+                  <FileText size={14} aria-hidden="true" /> Berita acara: {item.notulenFileName}
+                </a>
+              )}
             </div>
 
-            <div className="form-group">
-              <label className="form-label">Tanggal Pelaksanaan</label>
-              <input
-                type="date"
-                className="form-input"
-                value={galleryFormData.tanggal}
-                onChange={(e) => setGalleryFormData({ ...galleryFormData, tanggal: e.target.value })}
-                required
-              />
-            </div>
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">Keterangan / Notulen Singkat Foto</label>
-            <textarea
-              className="form-input"
-              rows={2}
-              placeholder="Jelaskan ringkasan dokumentasi foto kegiatan..."
-              value={galleryFormData.keterangan}
-              onChange={(e) => setGalleryFormData({ ...galleryFormData, keterangan: e.target.value })}
-              required
-            />
-          </div>
-
-          {/* Multi-Foto File Upload Input */}
-          <div className="form-group">
-            <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <ImageIcon size={16} color="var(--primary)" />
-              <span>Pilih Beberapa File Foto Dokumentasi (Multi-Upload)</span>
-            </label>
-            <input
-              type="file"
-              multiple
-              accept="image/*"
-              className="form-input"
-              style={{ padding: '8px' }}
-              onChange={handleMultiPhotoUploadGallery}
-              required={galleryFormData.photos.length === 0}
-            />
-          </div>
-
-          {/* Multi-Foto Preview Grid */}
-          {galleryFormData.photos.length > 0 && (
-            <div style={{ marginTop: '10px', background: 'var(--bg-surface)', padding: '10px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-color)' }}>
-              <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-main)', display: 'block', marginBottom: '8px' }}>
-                Pratinjau {galleryFormData.photos.length} Foto Terpilih:
-              </span>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(70px, 1fr))', gap: '6px' }}>
-                {galleryFormData.photos.map((pt, idx) => (
-                  <div key={idx} style={{ position: 'relative', width: '100%', height: '60px', borderRadius: '4px', overflow: 'hidden' }}>
-                    <img src={pt.url} alt={pt.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                  </div>
+            {photos.length > 0 && (
+              <div className="rwy-foto">
+                {photos.slice(0, 6).map((pt, idx) => (
+                  <button key={pt.id || idx} type="button" className="rwy-foto-mini" aria-label={`Lihat foto ${idx + 1} dari ${photos.length}`}
+                    onClick={() => { tutupDetail(); openLightboxAlbum(photos, idx, item); }}>
+                    <img src={pt.url} alt="" />
+                    {idx === 5 && photos.length > 6 && <span className="rwy-foto-lebih">+{photos.length - 5}</span>}
+                  </button>
                 ))}
               </div>
-            </div>
-          )}
+            )}
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '1.25rem' }}>
-            <button type="button" onClick={() => setIsUploadGalleryModalOpen(false)} className="btn btn-secondary">
-              Batal
-            </button>
-            <button type="submit" className="btn btn-primary">
-              <Upload size={15} />
-              <span>Simpan {galleryFormData.photos.length} Foto ke Galeri</span>
+            {item.riwayatPerubahan?.length > 0 && (
+              <details className="rwy-log">
+                <summary>Riwayat perubahan ({item.riwayatPerubahan.length})</summary>
+                <ul>
+                  {item.riwayatPerubahan.map((l, i) => (
+                    <li key={i}><span>{l.tanggalPerubahan}</span> {l.diubahOleh}: {l.catatanPerubahan}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
+
+            <div className="rwy-aksi">
+              {isBpsUser && (
+                <button type="button" className="btn btn-primary rwy-btn" onClick={() => { tutupDetail(); handleOpenCompleteModal(item); }}>
+                  <NotebookPen size={15} aria-hidden="true" /> {adaNotulen(item) ? 'Ubah Hasil' : 'Catat Hasil'}
+                </button>
+              )}
+              <button type="button" className="btn btn-secondary rwy-btn" onClick={() => { tutupDetail(); handleOpenUploadGalleryModal(item.id); }}>
+                <Upload size={15} aria-hidden="true" /> Tambah Foto
+              </button>
+              {isBpsUser && (
+                <button type="button" className="btn btn-secondary rwy-btn rwy-btn-hapus" onClick={() => { tutupDetail(); handleDeleteHistoryItem(item); }}>
+                  <Trash2 size={15} aria-hidden="true" /> Hapus
+                </button>
+              )}
+            </div>
+          </Modal>
+        );
+      })()}
+
+      {mode === 'foto' && filteredGallery.length === 0 && (
+        <div className="rwy-panel empty-state">
+          <div className="empty-state-icon"><ImageIcon size={24} aria-hidden="true" /></div>
+          <p className="empty-state-title">{isFiltered ? 'Tidak ada foto yang cocok' : 'Belum ada foto dokumentasi'}</p>
+          <p className="empty-state-desc">Foto ditambahkan lewat tombol "Tambah Foto" pada setiap kegiatan.</p>
+        </div>
+      )}
+
+      {mode === 'foto' && filteredGallery.length > 0 && (
+        <ul className="rwy-galeri">
+          {filteredGallery.map((photo) => (
+            <li key={photo.id} className="rwy-galeri-item">
+              <button type="button" className="rwy-galeri-foto" onClick={() => openLightboxAlbum([{ url: photo.fotoUrl, caption: photo.judulKegiatan }], 0, photo)}
+                aria-label={`Perbesar foto ${photo.judulKegiatan}`}>
+                <img src={photo.fotoUrl} alt="" />
+              </button>
+              <div className="rwy-galeri-teks">
+                <h4>{photo.judulKegiatan}</h4>
+                <p className="rwy-sub">{photo.opdNama} · {formatDateIndo(photo.tanggal)}</p>
+                {photo.keterangan && <p className="rwy-galeri-ket">{photo.keterangan}</p>}
+              </div>
+              {isBpsUser && (
+                <button type="button" className="btn btn-secondary rwy-btn rwy-btn-hapus rwy-galeri-hapus" onClick={() => handleDeleteGalleryPhoto(photo)}>
+                  <Trash2 size={14} aria-hidden="true" /> Hapus foto
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <Modal isOpen={isUploadGalleryModalOpen} onClose={() => setIsUploadGalleryModalOpen(false)} title="Tambah foto dokumentasi">
+        <form onSubmit={handleSaveGalleryPhotos}>
+          <div className="form-group">
+            <label className="form-label" htmlFor="rwy-g-kegiatan">Kegiatan</label>
+            <select id="rwy-g-kegiatan" className="form-select" value={galleryFormData.pembinaanId}
+              onChange={(e) => {
+                const pem = pembinaanList.find((p) => p.id === e.target.value);
+                setGalleryFormData((prev) => (pem
+                  ? { ...prev, pembinaanId: pem.id, judulKegiatan: pem.topik, opdId: pem.opdId, tanggal: tanggalKegiatan(pem),
+                    keterangan: adaNotulen(pem) ? pem.notulen : `Dokumentasi kegiatan ${pem.jenis} bersama ${pem.opdNama}` }
+                  : { ...prev, pembinaanId: '', judulKegiatan: '', keterangan: '' }));
+              }}>
+              <option value="">Kegiatan lain (isi manual di bawah)</option>
+              {pembinaanList.map((pem) => <option key={pem.id} value={pem.id}>{pem.opdNama}: {pem.topik}</option>)}
+            </select>
+            <span className="form-hint">Memilih kegiatan akan mengisi judul, instansi, dan tanggal secara otomatis, dan fotonya muncul di kartu kegiatan.</span>
+          </div>
+          <div className="form-group">
+            <label className="form-label" htmlFor="rwy-g-judul">Judul kegiatan</label>
+            <input id="rwy-g-judul" type="text" className="form-input" placeholder="Contoh: Rapat pembinaan metadata pertanian"
+              value={galleryFormData.judulKegiatan} onChange={(e) => setGalleryFormData({ ...galleryFormData, judulKegiatan: e.target.value })} required />
+          </div>
+          <div className="rwy-form-dua">
+            <div className="form-group">
+              <label className="form-label" htmlFor="rwy-g-opd">Instansi</label>
+              <select id="rwy-g-opd" className="form-select" value={galleryFormData.opdId} onChange={(e) => setGalleryFormData({ ...galleryFormData, opdId: e.target.value })} required>
+                {opdList.map((o) => <option key={o.id} value={o.id}>{o.nama}</option>)}
+              </select>
+            </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="rwy-g-tgl">Tanggal kegiatan</label>
+              <input id="rwy-g-tgl" type="date" className="form-input" value={galleryFormData.tanggal}
+                onChange={(e) => setGalleryFormData({ ...galleryFormData, tanggal: e.target.value })} required />
+            </div>
+          </div>
+          <div className="form-group">
+            <label className="form-label" htmlFor="rwy-g-ket">Keterangan foto</label>
+            <textarea id="rwy-g-ket" className="form-textarea" rows={2} placeholder="Contoh: Diskusi definisi variabel luas panen bersama Dinas Pertanian"
+              value={galleryFormData.keterangan} onChange={(e) => setGalleryFormData({ ...galleryFormData, keterangan: e.target.value })} required />
+          </div>
+          <PilihFoto id="rwy-g-file" foto={galleryFormData.photos} onPilih={handleMultiPhotoUploadGallery}
+            onHapus={(i) => setGalleryFormData((p) => ({ ...p, photos: p.photos.filter((_, j) => j !== i) }))} />
+          <div className="rwy-modal-aksi">
+            <button type="button" onClick={() => setIsUploadGalleryModalOpen(false)} className="btn btn-secondary">Batal</button>
+            <button type="submit" className="btn btn-primary" disabled={!galleryFormData.photos.length}>
+              <Upload size={15} aria-hidden="true" /> Simpan {galleryFormData.photos.length || ''} foto
             </button>
           </div>
         </form>
       </Modal>
 
-      {/* Modal BPS Lengkapi History (Multi-Foto Upload) */}
-      <Modal
-        isOpen={isCompleteModalOpen}
-        onClose={() => { setIsCompleteModalOpen(false); setTargetItem(null); }}
-        title={`Lengkapi Notulen & Album Foto Pembinaan BPS - (${targetItem?.id})`}
-      >
+      <Modal isOpen={isCompleteModalOpen} onClose={() => { setIsCompleteModalOpen(false); setTargetItem(null); }} title="Catat hasil pembinaan">
         {targetItem && (
           <form onSubmit={handleSaveCompletion}>
-            <div style={{ background: 'var(--bg-surface)', padding: '10px 12px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-color)', marginBottom: '1rem', fontSize: '0.82rem' }}>
-              <p style={{ fontWeight: 700, color: 'var(--primary-hover)' }}>{targetItem.opdNama}</p>
-              <p style={{ color: 'var(--text-main)', marginTop: '2px' }}><strong>Topik:</strong> {targetItem.topik}</p>
+            <div className="rwy-ringkas-kegiatan">
+              <strong>{targetItem.topik}</strong>
+              <span>{targetItem.opdNama} · {formatDateIndo(tanggalKegiatan(targetItem))}</span>
             </div>
-
             <div className="form-group">
-              <label className="form-label">Notula Kesepakatan & Hasil Pembinaan</label>
-              <textarea
-                className="form-input"
-                rows={3}
-                placeholder="Tuliskan poin-poin kesepakatan indikator, rekomendasi BPS, dan hasil rapat..."
-                value={completionData.notulen}
-                onChange={(e) => setCompletionData({ ...completionData, notulen: e.target.value })}
-                required
-              />
+              <label className="form-label" htmlFor="rwy-c-notulen">Hasil dan kesepakatan</label>
+              <textarea id="rwy-c-notulen" className="form-textarea" rows={4}
+                placeholder="Tulis poin penting: apa yang dibahas, apa yang disepakati, dan rekomendasi BPS."
+                value={completionData.notulen} onChange={(e) => setCompletionData({ ...completionData, notulen: e.target.value })} required />
             </div>
-
             <div className="form-group">
-              <label className="form-label">Catatan & Arahan Tambahan BPS</label>
-              <input
-                type="text"
-                className="form-input"
-                placeholder="Catatan tindak lanjut untuk OPD..."
-                value={completionData.catatanBps}
-                onChange={(e) => setCompletionData({ ...completionData, catatanBps: e.target.value })}
-              />
+              <label className="form-label" htmlFor="rwy-c-catatan">Tindak lanjut untuk OPD (opsional)</label>
+              <input id="rwy-c-catatan" type="text" className="form-input" placeholder="Contoh: Kirim kamus data revisi paling lambat 30 September"
+                value={completionData.catatanBps} onChange={(e) => setCompletionData({ ...completionData, catatanBps: e.target.value })} />
             </div>
-
-            {/* Input File Upload: Multi-Foto Dokumentasi */}
+            <PilihFoto id="rwy-c-file" foto={completionData.fotoList} onPilih={handleMultiPhotoFileChange}
+              onHapus={(i) => setCompletionData((p) => ({ ...p, fotoList: p.fotoList.filter((_, j) => j !== i) }))} />
             <div className="form-group">
-              <label className="form-label" style={{ display: 'flex', alignItems: 'center', justify: 'space-between' }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <ImageIcon size={16} color="var(--primary)" />
-                  <span>Upload Album Foto Dokumentasi Kegiatan (Bisa Pilih Banyak Foto)</span>
-                </span>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                  {completionData.fotoList.length} Foto Terunggah
-                </span>
-              </label>
-              <input
-                type="file"
-                multiple
-                accept="image/*"
-                className="form-input"
-                style={{ padding: '8px' }}
-                onChange={handleMultiPhotoFileChange}
-              />
-
-              {completionData.fotoList.length > 0 && (
-                <div style={{ marginTop: '10px', background: 'var(--bg-surface)', padding: '10px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-color)' }}>
-                  <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-main)', display: 'block', marginBottom: '8px' }}>
-                    Daftar Foto Album Terpilih ({completionData.fotoList.length}):
-                  </span>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(80px, 1fr))', gap: '8px' }}>
-                    {completionData.fotoList.map((pt, idx) => (
-                      <div key={pt.id || idx} style={{ position: 'relative', width: '100%', height: '65px', borderRadius: '4px', overflow: 'hidden', border: '1px solid var(--border-color)' }}>
-                        <img src={pt.url} alt={pt.fileName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                        <button
-                          type="button"
-                          onClick={() => handleRemovePhotoFromCompletion(idx)}
-                          style={{
-                            position: 'absolute',
-                            top: '2px',
-                            right: '2px',
-                            background: 'rgba(239, 68, 68, 0.85)',
-                            color: '#fff',
-                            border: 'none',
-                            borderRadius: '50%',
-                            width: '18px',
-                            height: '18px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            cursor: 'pointer'
-                          }}
-                          title="Hapus foto ini"
-                        >
-                          <X size={11} />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+              <label className="form-label" htmlFor="rwy-c-ba">Berita acara atau notulen (PDF/Word, opsional)</label>
+              <input id="rwy-c-ba" type="file" accept=".pdf,.doc,.docx" className="form-input rwy-input-file" onChange={handleNotulenFileChange} />
+              {completionData.notulenFileName && <span className="form-hint">Terpilih: {completionData.notulenFileName}</span>}
             </div>
-
-            {/* Input File Upload: File Notulen / BA PDF */}
-            <div className="form-group">
-              <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <FileCheck size={16} color="var(--primary)" />
-                <span>Upload Berkas Notulen / Berita Acara (PDF / Word)</span>
-              </label>
-              <input
-                type="file"
-                accept=".pdf,.doc,.docx"
-                className="form-input"
-                style={{ padding: '8px' }}
-                onChange={handleNotulenFileChange}
-              />
-              {completionData.notulenFileName && (
-                <p style={{ fontSize: '0.78rem', color: 'var(--primary-hover)', marginTop: '4px', fontWeight: 600 }}>
-                  Berkas terpilih: {completionData.notulenFileName}
-                </p>
-              )}
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginTop: '1.25rem' }}>
-              <div>
-                {targetItem.notulen && targetItem.notulen !== 'Menunggu persetujuan tim pembina BPS.' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleDeleteNotulenOnly(targetItem.id, targetItem.topik);
-                      setIsCompleteModalOpen(false);
-                      setTargetItem(null);
-                    }}
-                    className="btn btn-secondary"
-                    style={{ color: '#ef4444', borderColor: 'rgba(239, 68, 68, 0.3)', padding: '6px 12px', fontSize: '0.78rem' }}
-                  >
-                    <Trash2 size={13} />
-                    <span>Hapus Notulen & BA</span>
-                  </button>
-                )}
-              </div>
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <button type="button" onClick={() => { setIsCompleteModalOpen(false); setTargetItem(null); }} className="btn btn-secondary">
-                  Batal
+            <p className="form-hint">Setelah disimpan, status kegiatan berubah menjadi <strong>Selesai</strong>.</p>
+            <div className="rwy-modal-aksi rwy-modal-aksi-pisah">
+              {adaNotulen(targetItem) ? (
+                <button type="button" className="btn btn-secondary rwy-btn-hapus" onClick={() => handleDeleteNotulenOnly(targetItem)}>
+                  <Trash2 size={14} aria-hidden="true" /> Kosongkan hasil
                 </button>
-                <button type="submit" className="btn btn-primary">
-                  <Upload size={15} />
-                  <span>Upload & Simpan History ({completionData.fotoList.length} Foto)</span>
-                </button>
+              ) : <span />}
+              <div className="rwy-modal-aksi">
+                <button type="button" onClick={() => { setIsCompleteModalOpen(false); setTargetItem(null); }} className="btn btn-secondary">Batal</button>
+                <button type="submit" className="btn btn-primary"><NotebookPen size={15} aria-hidden="true" /> Simpan hasil</button>
               </div>
             </div>
           </form>
         )}
       </Modal>
 
-      {/* Lightbox Carousel Modal Multi-Foto */}
-      <Modal isOpen={!!lightboxAlbum} onClose={() => setLightboxAlbum(null)} title="Pratinjau Album Foto Dokumentasi Kegiatan">
-        {lightboxAlbum && lightboxAlbum.photos.length > 0 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', alignItems: 'center' }}>
-            {/* Main Slide Carousel Container */}
-            <div style={{ position: 'relative', width: '100%', height: '360px', background: '#090d16', borderRadius: 'var(--radius-md)', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <img
-                src={lightboxAlbum.photos[lightboxAlbum.currentIndex]?.url}
-                alt={lightboxAlbum.photos[lightboxAlbum.currentIndex]?.caption || lightboxAlbum.title}
-                style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
-              />
-
-              {/* Prev/Next Navigation Controls */}
+      <Modal isOpen={!!lightboxAlbum} onClose={() => setLightboxAlbum(null)} title={lightboxAlbum?.title || 'Foto dokumentasi'}>
+        {lightboxAlbum && foto && (
+          <div className="rwy-album">
+            <div className="rwy-album-bingkai">
+              <img src={foto.url} alt={foto.caption || lightboxAlbum.title} />
               {lightboxAlbum.photos.length > 1 && (
                 <>
-                  <button
-                    onClick={handlePrevPhoto}
-                    style={{
-                      position: 'absolute',
-                      left: '12px',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      background: 'rgba(15, 23, 42, 0.75)',
-                      color: '#ffffff',
-                      border: '1px solid rgba(255,255,255,0.2)',
-                      borderRadius: '50%',
-                      width: '38px',
-                      height: '38px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: 'pointer',
-                      backdropFilter: 'blur(4px)'
-                    }}
-                    title="Foto Sebelumnya"
-                  >
-                    <ChevronLeft size={20} />
-                  </button>
-
-                  <button
-                    onClick={handleNextPhoto}
-                    style={{
-                      position: 'absolute',
-                      right: '12px',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      background: 'rgba(15, 23, 42, 0.75)',
-                      color: '#ffffff',
-                      border: '1px solid rgba(255,255,255,0.2)',
-                      borderRadius: '50%',
-                      width: '38px',
-                      height: '38px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: 'pointer',
-                      backdropFilter: 'blur(4px)'
-                    }}
-                    title="Foto Selanjutnya"
-                  >
-                    <ChevronRight size={20} />
-                  </button>
+                  <button type="button" className="rwy-album-nav rwy-album-kiri" onClick={handlePrevPhoto} aria-label="Foto sebelumnya"><ChevronLeft size={20} aria-hidden="true" /></button>
+                  <button type="button" className="rwy-album-nav rwy-album-kanan" onClick={handleNextPhoto} aria-label="Foto berikutnya"><ChevronRight size={20} aria-hidden="true" /></button>
+                  <span className="rwy-album-hitung">{lightboxAlbum.currentIndex + 1} / {lightboxAlbum.photos.length}</span>
                 </>
               )}
-
-              {/* Index Indicator Counter */}
-              <div style={{ position: 'absolute', bottom: '10px', right: '12px', background: 'rgba(0,0,0,0.7)', color: '#fff', padding: '4px 10px', borderRadius: '12px', fontSize: '0.74rem', fontWeight: 700 }}>
-                Foto {lightboxAlbum.currentIndex + 1} dari {lightboxAlbum.photos.length}
-              </div>
             </div>
-
-            {/* Thumbnail Strip for Carousel */}
             {lightboxAlbum.photos.length > 1 && (
-              <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', width: '100%', padding: '4px 0' }}>
+              <div className="rwy-album-strip">
                 {lightboxAlbum.photos.map((pt, idx) => (
-                  <div
-                    key={idx}
-                    onClick={() => setLightboxAlbum(prev => ({ ...prev, currentIndex: idx }))}
-                    style={{
-                      width: '60px',
-                      height: '42px',
-                      flexShrink: 0,
-                      borderRadius: '4px',
-                      overflow: 'hidden',
-                      border: idx === lightboxAlbum.currentIndex ? '2px solid var(--primary)' : '1px solid var(--border-color)',
-                      opacity: idx === lightboxAlbum.currentIndex ? 1 : 0.6,
-                      cursor: 'pointer'
-                    }}
-                  >
-                    <img src={pt.url} alt="Thumbnail" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                  </div>
+                  <button key={idx} type="button" aria-label={`Foto ${idx + 1}`} aria-current={idx === lightboxAlbum.currentIndex}
+                    className={idx === lightboxAlbum.currentIndex ? 'rwy-album-mini-aktif' : ''}
+                    onClick={() => setLightboxAlbum((p) => ({ ...p, currentIndex: idx }))}>
+                    <img src={pt.url} alt="" />
+                  </button>
                 ))}
               </div>
             )}
-
-            {/* Photo Metadata Info */}
-            <div style={{ width: '100%' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-                <span className="badge badge-primary">{lightboxAlbum.opdNama}</span>
-                {lightboxAlbum.tanggal && (
-                  <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{formatDateIndo(lightboxAlbum.tanggal)}</span>
-                )}
-              </div>
-              <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-main)' }}>{lightboxAlbum.title}</h3>
-              {lightboxAlbum.photos[lightboxAlbum.currentIndex]?.caption && (
-                <p style={{ fontSize: '0.86rem', color: 'var(--primary-hover)', fontWeight: 700, marginTop: '4px' }}>
-                  Keterangan Foto: {lightboxAlbum.photos[lightboxAlbum.currentIndex].caption}
-                </p>
-              )}
-              {lightboxAlbum.keterangan && (
-                <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: '4px', lineHeight: '1.4' }}>
-                  {lightboxAlbum.keterangan}
-                </p>
-              )}
-            </div>
+            <p className="rwy-sub">
+              {[lightboxAlbum.opdNama, lightboxAlbum.tanggal && formatDateIndo(lightboxAlbum.tanggal)].filter(Boolean).join(' · ')}
+            </p>
+            {lightboxAlbum.keterangan && <p className="rwy-album-ket">{lightboxAlbum.keterangan}</p>}
+            {lightboxAlbum.photos.length > 1 && <p className="form-hint">Gunakan tombol panah kiri dan kanan di keyboard untuk berpindah foto.</p>}
           </div>
         )}
       </Modal>
+    </div>
+  );
+}
+
+function PilihFoto({ id, foto, onPilih, onHapus }) {
+  return (
+    <div className="form-group">
+      <label className="form-label" htmlFor={id}>Foto dokumentasi (bisa pilih beberapa sekaligus)</label>
+      <input id={id} type="file" multiple accept="image/*" className="form-input rwy-input-file" onChange={onPilih} />
+      <span className="form-hint">Foto otomatis diperkecil agar cepat dimuat.</span>
+      {foto.length > 0 && (
+        <ul className="rwy-pilih-foto" aria-label={`${foto.length} foto terpilih`}>
+          {foto.map((pt, i) => (
+            <li key={pt.id || i}>
+              <img src={pt.url} alt={pt.fileName || pt.name || ''} />
+              {(pt.compressedSize || pt.ukuranAkhir) && <span>{formatBytes(pt.compressedSize || pt.ukuranAkhir)}</span>}
+              <button type="button" onClick={() => onHapus(i)} aria-label={`Hapus foto ${pt.fileName || pt.name || i + 1}`}><X size={12} aria-hidden="true" /></button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

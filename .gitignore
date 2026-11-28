@@ -30,3 +30,6 @@ __pycache__/
 *.pyc
 scratch/video/
 
+
+# Berkas Excel asli dari OPD (berisi nama pelaku usaha dan NIB)
+referensi/

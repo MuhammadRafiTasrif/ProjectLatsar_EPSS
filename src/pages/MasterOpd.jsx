@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import Modal from '../components/Modal';
+import { beriPesan } from '../utils/pesan';
 import {
   Building2,
   Search,
@@ -82,7 +83,7 @@ export default function MasterOpd({
   const handleSaveCreate = (e) => {
     e.preventDefault();
     if (!formData.nama.trim() || !formData.kode.trim()) {
-      alert('Nama OPD dan Kode Singkatan wajib diisi!');
+      beriPesan('Nama OPD dan Kode Singkatan wajib diisi.', 'galat');
       return;
     }
 
@@ -94,13 +95,13 @@ export default function MasterOpd({
     setOpdList((prev) => [newOpd, ...prev]);
     upsertOpdToSupabase(newOpd);
     setIsCreateModalOpen(false);
-    alert(`Instansi OPD "${newOpd.nama}" berhasil ditambahkan.`);
+    beriPesan(`Instansi OPD "${newOpd.nama}" berhasil ditambahkan.`);
   };
 
   const handleSaveEdit = (e) => {
     e.preventDefault();
     if (!formData.nama.trim() || !formData.kode.trim()) {
-      alert('Nama OPD dan Kode Singkatan wajib diisi!');
+      beriPesan('Nama OPD dan Kode Singkatan wajib diisi.', 'galat');
       return;
     }
 
@@ -110,14 +111,14 @@ export default function MasterOpd({
     );
     upsertOpdToSupabase(updatedItem);
     setIsEditModalOpen(false);
-    alert(`Data Master OPD "${formData.nama}" berhasil diperbarui.`);
+    beriPesan(`Data Master OPD "${formData.nama}" berhasil diperbarui.`);
   };
 
   const handleDeleteOpd = (opd) => {
     if (window.confirm(`Apakah Anda yakin ingin menghapus "${opd.nama}" dari Master OPD?`)) {
       setOpdList((prev) => prev.filter((item) => item.id !== opd.id));
       deleteOpdFromSupabase(opd.id);
-      alert(`Master OPD "${opd.nama}" berhasil dihapus.`);
+      beriPesan(`Master OPD "${opd.nama}" berhasil dihapus.`);
     }
   };
 

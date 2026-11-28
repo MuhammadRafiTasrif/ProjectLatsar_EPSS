@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import Modal from '../components/Modal';
+import { beriPesan } from '../utils/pesan';
 import {
   BookOpen,
   Download,
@@ -123,7 +124,7 @@ export default function KnowledgeBase({
 
       setKnowledgeBase(updatedList);
       if (updatedEntry) upsertKnowledgeBaseToSupabase(updatedEntry);
-      alert('Dokumen knowledgebase berhasil diperbarui!');
+      beriPesan('Dokumen knowledgebase berhasil diperbarui.');
     } else {
       // Create new Knowledge item
       const newEntry = {
@@ -139,7 +140,7 @@ export default function KnowledgeBase({
 
       setKnowledgeBase([newEntry, ...knowledgeBase]);
       upsertKnowledgeBaseToSupabase(newEntry);
-      alert('Dokumen knowledgebase baru berhasil diterbitkan!');
+      beriPesan('Dokumen knowledgebase baru berhasil diterbitkan.');
     }
 
     setIsFormModalOpen(false);
@@ -245,7 +246,7 @@ export default function KnowledgeBase({
               {/* Action Buttons Footer */}
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', paddingTop: '8px', borderTop: '1px solid var(--border-color)', marginTop: 'auto' }}>
                 <button
-                  onClick={() => alert(`Simulasi mengunduh berkas: ${item.fileName || item.judul}`)}
+                  onClick={() => beriPesan(`Berkas "${item.fileName || item.judul}" belum tersedia untuk diunduh.`, 'info')}
                   className="btn btn-secondary"
                   style={{ padding: '6px 12px', fontSize: '0.78rem' }}
                 >
@@ -381,7 +382,7 @@ export default function KnowledgeBase({
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '8px' }}>
               <button
                 onClick={() => {
-                  alert(`Simulasi mengunduh berkas: ${detailItem.fileName || detailItem.judul}`);
+                  beriPesan(`Berkas "${detailItem.fileName || detailItem.judul}" belum tersedia untuk diunduh.`, 'info');
                   setDetailItem(null);
                 }}
                 className="btn btn-primary"
