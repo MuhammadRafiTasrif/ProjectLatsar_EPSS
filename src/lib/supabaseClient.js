@@ -6,7 +6,14 @@ const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishabl
 export const isSupabaseConfigured = Boolean(supabaseAnonKey && supabaseAnonKey.trim() !== '');
 
 export const supabase = isSupabaseConfigured
-  ? createClient(supabaseUrl, supabaseAnonKey)
+  ? createClient(supabaseUrl, supabaseAnonKey, {
+      // Sesi login disimpan per tab browser: menutup tab atau browser berarti harus login lagi.
+      auth: {
+        storage: typeof window !== 'undefined' ? window.sessionStorage : undefined,
+        persistSession: true,
+        autoRefreshToken: true
+      }
+    })
   : null;
 
 if (!isSupabaseConfigured) {

@@ -395,7 +395,8 @@ export async function upsertRoleToSupabase(role) {
 export async function fetchUsersFromSupabase() {
   if (!isSupabaseConfigured) return null;
   try {
-    const { data, error } = await supabase.from('users').select('*');
+    // Kolom password sengaja tidak diambil: sandi disimpan terenkripsi di Supabase Auth.
+    const { data, error } = await supabase.from('users').select('id, nip, nama, email, instansi, opd_id, role_id, status');
     if (error) throw error;
     if (!data || !data.length) return null;
 
@@ -407,7 +408,6 @@ export async function fetchUsersFromSupabase() {
       instansi: u.instansi || '',
       opdId: u.opd_id || '',
       roleId: u.role_id || '',
-      password: u.password || '',
       status: u.status || 'Aktif'
     }));
   } catch (err) {
@@ -427,7 +427,7 @@ export async function upsertUserToSupabase(u) {
       instansi: u.instansi || '',
       opd_id: u.opdId || u.opd_id || null,
       role_id: u.roleId || u.role_id || null,
-      password: u.password || '',
+      password: '',
       status: u.status || 'Aktif'
     });
   } catch (err) {

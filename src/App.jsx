@@ -12,6 +12,14 @@ import KnowledgeBase from './pages/KnowledgeBase';
 import RoleManagement from './pages/RoleManagement';
 import Login from './pages/Login';
 import Pesan from './components/Pesan';
+import Sapaan from './components/Sapaan';
+import GantiSandi from './components/GantiSandi';
+import { adaSesiAuth, keluar } from './services/authService';
+
+const PERAN_OPERATOR_OPD = ['role-produsen-opd', 'role-walidata-opd'];
+const PERAN_BPS = ['role-admin', 'role-ketua-tim'];
+const bacaSesi = (kunci) => { try { return sessionStorage.getItem(kunci); } catch { return null; } };
+const tulisSesi = (kunci, nilai) => { try { sessionStorage.setItem(kunci, nilai); } catch { /* abaikan */ } };
 
 import {
   INITIAL_OPD_LIST,
@@ -45,19 +53,14 @@ export default function App() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
-  const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    const saved = localStorage.getItem('simponitas_auth');
-    return saved !== null ? saved === 'true' : true; // Default logged in for smooth first load or login on demand
-  });
+  // Status login disimpan per tab (sessionStorage): membuka web di tab atau jendela baru selalu dimulai dari halaman login.
+  const [isAuthenticated, setIsAuthenticated] = useState(() => bacaSesi('simponitas_auth') === 'true');
 
   const [currentUser, setCurrentUser] = useState(() => {
-    const saved = localStorage.getItem('simponitas_user');
-    return saved ? JSON.parse(saved) : {
-      nip: '198501012010011001',
-      nama: 'Ir. Ahmad Fadhil, M.Si',
-      instansi: 'BPS Kabupaten Pasaman'
-    };
+    try { return JSON.parse(bacaSesi('simponitas_user')) || null; } catch { return null; }
   });
+  const [sapa, setSapa] = useState(false);
+  const [gantiSandiBuka, setGantiSandiBuka] = useState(false);
 
   const handleToggleSidebar = () => {
     if (window.innerWidth <= 1024) {
@@ -243,7 +246,8 @@ export default function App() {
   }, [knowledgeBaseList]);
 
   useEffect(() => {
-    localStorage.setItem('simponitas_users', JSON.stringify(userList));
+    // Sandi tidak pernah disimpan di browser.
+    localStorage.setItem('simponitas_users', JSON.stringify(userList.map(({ password, ...u }) => u)));
   }, [userList]);
 
   useEffect(() => {
@@ -285,15 +289,32 @@ export default function App() {
     setCurrentRole(effectiveRole);
     localStorage.setItem('simponitas_current_role', JSON.stringify(effectiveRole));
     setIsAuthenticated(true);
-    localStorage.setItem('simponitas_user', JSON.stringify(userData));
-    localStorage.setItem('simponitas_auth', 'true');
+    setActiveTab('home');
+    tulisSesi('simponitas_user', JSON.stringify(userData));
+    tulisSesi('simponitas_auth', 'true');
+    if (PERAN_OPERATOR_OPD.includes(effectiveRole?.id)) setSapa(true);
   };
 
   const handleLogout = () => {
     setIsAuthenticated(false);
-    localStorage.setItem('simponitas_auth', 'false');
+    setCurrentUser(null);
+    setSapa(false);
+    try { sessionStorage.removeItem('simponitas_user'); } catch { /* abaikan */ }
     localStorage.removeItem('simponitas_current_role');
+    keluar();
   };
+
+  // Tab yang dimuat ulang tetap login selama sesi Supabase-nya masih ada; tamu tidak punya sesi.
+  useEffect(() => {
+    if (!isAuthenticated || !currentUser?.id) return;
+    adaSesiAuth().then((ada) => { if (!ada) handleLogout(); });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Sisa versi lama: status login dan data pengguna dulu tersimpan permanen di localStorage.
+  useEffect(() => {
+    localStorage.removeItem('simponitas_auth');
+    localStorage.removeItem('simponitas_user');
+  }, []);
 
   const currentPermissions = currentRole?.permissions || {};
 
@@ -307,6 +328,9 @@ export default function App() {
       />
     );
   }
+
+  // Ganti peran dan Manajemen Role hanya untuk akun BPS yang login, bukan berdasarkan izin peran yang sedang dipilih.
+  const akunBps = PERAN_BPS.includes(currentUser?.roleId || currentUser?.role?.id);
 
   return (
     <div className={`app-container ${isSidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
@@ -322,6 +346,7 @@ export default function App() {
         setRole={handleSetRole}
         roles={roleData.roles}
         onLogout={handleLogout}
+        akunBps={akunBps}
       />
 
       <div className="main-content">
@@ -334,6 +359,8 @@ export default function App() {
           onMenuToggle={handleToggleSidebar}
           currentUser={currentUser}
           onLogout={handleLogout}
+          onGantiSandi={currentUser?.id ? () => setGantiSandiBuka(true) : null}
+          akunBps={akunBps}
         />
 
         <main className="page-wrapper">
@@ -408,7 +435,7 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'roleManagement' && (
+          {activeTab === 'roleManagement' && akunBps && (
             <RoleManagement
               roleData={roleData}
               setRoleData={setRoleData}
@@ -420,6 +447,14 @@ export default function App() {
           )}
         </main>
         <Pesan />
+        {gantiSandiBuka && currentUser?.id && <GantiSandi pengguna={currentUser} onTutup={() => setGantiSandiBuka(false)} />}
+        {sapa && (
+          <Sapaan
+            nama={currentUser?.nama}
+            instansi={opdList.find((o) => o.id === currentUser?.opdId)?.nama || currentUser?.instansi}
+            onSelesai={() => setSapa(false)}
+          />
+        )}
       </div>
     </div>
   );

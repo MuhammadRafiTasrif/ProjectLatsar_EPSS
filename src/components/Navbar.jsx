@@ -1,217 +1,93 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Sun, Moon, Waves, Shield, Menu, BarChart3, LogOut, Check, ChevronDown, Sparkles } from 'lucide-react';
+import { Sun, Moon, Shield, Menu, LogOut, Check, ChevronDown, Sparkles, KeyRound } from 'lucide-react';
 
 const THEMES = [
-  {
-    id: 'light',
-    name: 'Mode Oranye (Default)',
-    shortName: 'Oranye',
-    icon: Sun,
-    color: '#f79039'
-  },
-  {
-    id: 'ocean',
-    name: 'Light Mode (Clean)',
-    shortName: 'Light Clean',
-    icon: Sparkles,
-    color: '#0284C7'
-  },
-  {
-    id: 'dark',
-    name: 'Dark Mode (Midnight)',
-    shortName: 'Midnight',
-    icon: Moon,
-    color: '#0D9488'
-  }
+  { id: 'light', name: 'Mode Oranye (Default)', shortName: 'Oranye', icon: Sun, color: '#f79039' },
+  { id: 'ocean', name: 'Light Mode (Clean)', shortName: 'Light Clean', icon: Sparkles, color: '#0284C7' },
+  { id: 'dark', name: 'Dark Mode (Midnight)', shortName: 'Midnight', icon: Moon, color: '#0D9488' }
 ];
 
-export default function Navbar({ theme = 'light', setTheme, currentRole, setRole, roles, onMenuToggle, currentUser, onLogout }) {
-  const isAdmin = currentRole?.id === 'role-admin' || Boolean(currentRole?.permissions?.manageRoles);
-  const [isThemeMenuOpen, setIsThemeMenuOpen] = useState(false);
-  const themeMenuRef = useRef(null);
-
-  const activeThemeObj = THEMES.find(t => t.id === theme) || THEMES[0];
-  const ActiveIcon = activeThemeObj.icon;
-
+// Menutup menu saat klik di luar atau menekan Esc.
+function useTutupLuar(buka, setBuka) {
+  const ref = useRef(null);
   useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (themeMenuRef.current && !themeMenuRef.current.contains(e.target)) {
-        setIsThemeMenuOpen(false);
-      }
-    };
-    if (isThemeMenuOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [isThemeMenuOpen]);
+    if (!buka) return undefined;
+    const klik = (e) => { if (ref.current && !ref.current.contains(e.target)) setBuka(false); };
+    const esc = (e) => { if (e.key === 'Escape') setBuka(false); };
+    document.addEventListener('mousedown', klik);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', klik); document.removeEventListener('keydown', esc); };
+  }, [buka, setBuka]);
+  return ref;
+}
 
-  const handleConfirmLogout = () => {
-    if (window.confirm('Apakah Anda yakin ingin keluar (logout) dari SIMPONITAS?')) {
-      if (onLogout) onLogout();
-    }
+const inisial = (nama = '') => nama.replace(/^Operator\s+/i, '').split(/\s+/).filter(Boolean).slice(0, 2).map((k) => k[0]).join('').toUpperCase() || 'SP';
+
+export default function Navbar({ theme = 'light', setTheme, currentRole, setRole, roles, onMenuToggle, currentUser, onLogout, onGantiSandi, akunBps }) {
+  const [menuTema, setMenuTema] = useState(false);
+  const [menuProfil, setMenuProfil] = useState(false);
+  const refTema = useTutupLuar(menuTema, setMenuTema);
+  const refProfil = useTutupLuar(menuProfil, setMenuProfil);
+
+  const tema = THEMES.find((t) => t.id === theme) || THEMES[0];
+  const IkonTema = tema.icon;
+  const nama = currentUser?.nama || 'Pengguna';
+
+  const keluar = () => {
+    setMenuProfil(false);
+    if (window.confirm('Keluar dari SIMPONITAS?') && onLogout) onLogout();
   };
 
   return (
-    <header className="navbar">
-      <div className="nav-brand">
-        <button
-          className="btn-hamburger"
-          onClick={onMenuToggle}
-          aria-label="Buka navigasi"
-        >
+    <header className="navbar nb">
+      <div className="nb-kiri">
+        <button className="btn-hamburger" onClick={onMenuToggle} aria-label="Buka navigasi">
           <Menu size={20} />
         </button>
-        <div className="brand-text">
-          <div className="brand-title-row">
-            <span className="brand-title">SIMPONITAS</span>
-            <span className="brand-tag">BPS 1309</span>
-          </div>
-          <span className="brand-subtitle">
-            BPS KABUPATEN PASAMAN
-          </span>
+        <div className="nb-merek">
+          <span className="nb-merek-judul">SIMPONITAS <span className="brand-tag">BPS 1309</span></span>
+          <span className="nb-merek-sub">BPS Kabupaten Pasaman</span>
         </div>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-        {isAdmin ? (
-          <div
-            className="navbar-role-selector"
-            style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'var(--bg-surface)', padding: '6px 10px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}
-          >
-            <Shield size={14} color="var(--primary)" />
-            <label htmlFor="role-select" style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Peran:</label>
+      <div className="nb-kanan">
+        {akunBps && (
+          <div className="nb-peran">
+            <Shield size={14} color="var(--primary)" aria-hidden="true" />
+            <label htmlFor="role-select">Lihat sebagai:</label>
             <select
               id="role-select"
               value={currentRole?.id || roles[0]?.id}
               onChange={(e) => {
-                const selected = roles.find(r => r.id === e.target.value);
-                if (selected) setRole(selected);
-              }}
-              style={{
-                background: 'transparent',
-                border: 'none',
-                color: 'var(--text-main)',
-                fontWeight: 700,
-                fontSize: '0.82rem',
-                cursor: 'pointer'
+                const dipilih = roles.find((r) => r.id === e.target.value);
+                if (dipilih) setRole(dipilih);
               }}
             >
-              {roles.map(r => (
-                <option key={r.id} value={r.id} style={{ background: 'var(--bg-main)', color: 'var(--text-main)' }}>
-                  {r.name}
-                </option>
-              ))}
+              {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
             </select>
-          </div>
-        ) : (
-          <div
-            className="navbar-role-badge-readonly"
-            style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'var(--bg-surface)', padding: '6px 12px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}
-            title="Hak akses peran terkunci sesuai akun login"
-          >
-            <Shield size={14} color="var(--accent-green)" />
-            <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Peran:</span>
-            <span style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--primary)' }}>
-              {currentRole?.name || 'Pengguna OPD'}
-            </span>
           </div>
         )}
 
-        {/* ── Theme Switcher Menu (3 Modes: Oranye, Light Clean, Dark Midnight) ── */}
-        <div style={{ position: 'relative' }} ref={themeMenuRef}>
-          <button
-            type="button"
-            onClick={() => setIsThemeMenuOpen(prev => !prev)}
-            className="btn btn-secondary"
-            style={{
-              padding: '6px 10px',
-              height: '38px',
-              borderRadius: 'var(--radius-md)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              border: isThemeMenuOpen ? '1px solid var(--primary)' : '1px solid var(--border-color)'
-            }}
-            aria-label="Pilih Mode Tema"
-            title="Pilih Mode Tema (Oranye, Light Mode Clean, Dark Mode Midnight)"
-          >
-            <ActiveIcon size={16} color={activeThemeObj.color} />
-            <span className="theme-toggle-label" style={{ fontSize: '0.78rem', fontWeight: 700 }}>
-              {activeThemeObj.shortName}
-            </span>
-            <ChevronDown size={13} color="var(--text-muted)" style={{ transform: isThemeMenuOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease' }} />
+        <div className="nb-menu-wrap" ref={refTema}>
+          <button type="button" className="btn btn-secondary nb-tombol" onClick={() => setMenuTema((b) => !b)}
+            aria-haspopup="true" aria-expanded={menuTema} aria-label={`Tema: ${tema.shortName}`}>
+            <IkonTema size={16} color={tema.color} aria-hidden="true" />
+            <span className="nb-sembunyi-hp">{tema.shortName}</span>
+            <ChevronDown size={13} className={`nb-panah ${menuTema ? 'nb-panah-buka' : ''}`} aria-hidden="true" />
           </button>
-
-          {isThemeMenuOpen && (
-            <div
-              style={{
-                position: 'absolute',
-                right: 0,
-                top: 'calc(100% + 8px)',
-                width: '210px',
-                background: 'var(--bg-card)',
-                border: '1px solid var(--border-color)',
-                borderRadius: 'var(--radius-lg)',
-                boxShadow: 'var(--shadow-lg)',
-                padding: '6px',
-                zIndex: 60,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '3px'
-              }}
-            >
-              <div style={{ padding: '6px 8px 4px 8px', fontSize: '0.72rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                Pilihan Tema
-              </div>
-
-              {THEMES.map(t => {
-                const IconComponent = t.icon;
-                const isSelected = theme === t.id;
-
+          {menuTema && (
+            <div className="nb-menu" role="menu">
+              <div className="nb-menu-judul">Pilihan Tema</div>
+              {THEMES.map((t) => {
+                const Ikon = t.icon;
+                const aktif = theme === t.id;
                 return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => {
-                      if (setTheme) setTheme(t.id);
-                      setIsThemeMenuOpen(false);
-                    }}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '9px',
-                      padding: '7px 10px',
-                      borderRadius: 'var(--radius-md)',
-                      border: isSelected ? '1px solid var(--primary-border)' : '1px solid transparent',
-                      background: isSelected ? 'var(--primary-light)' : 'transparent',
-                      cursor: 'pointer',
-                      textAlign: 'left',
-                      width: '100%',
-                      transition: 'all 0.15s ease'
-                    }}
-                  >
-                    <div
-                      style={{
-                        width: '26px',
-                        height: '26px',
-                        borderRadius: 'var(--radius-sm)',
-                        background: isSelected ? 'var(--primary)' : 'var(--bg-surface)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0
-                      }}
-                    >
-                      <IconComponent size={14} color={isSelected ? '#ffffff' : t.color} />
-                    </div>
-
-                    <span style={{ fontSize: '0.82rem', fontWeight: isSelected ? 800 : 600, color: isSelected ? 'var(--primary)' : 'var(--text-main)', flex: 1 }}>
-                      {t.name}
-                    </span>
-
-                    {isSelected && <Check size={14} color="var(--primary)" />}
+                  <button key={t.id} type="button" role="menuitemradio" aria-checked={aktif}
+                    className={`nb-menu-item ${aktif ? 'nb-menu-item-aktif' : ''}`}
+                    onClick={() => { if (setTheme) setTheme(t.id); setMenuTema(false); }}>
+                    <Ikon size={15} color={t.color} aria-hidden="true" />
+                    <span>{t.name}</span>
+                    {aktif && <Check size={14} color="var(--primary)" aria-hidden="true" />}
                   </button>
                 );
               })}
@@ -219,42 +95,33 @@ export default function Navbar({ theme = 'light', setTheme, currentRole, setRole
           )}
         </div>
 
-        <div
-          className="navbar-profile-section"
-          style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingLeft: '8px', borderLeft: '1px solid var(--border-color)' }}
-        >
-          <div style={{
-            width: '36px',
-            height: '36px',
-            borderRadius: '50%',
-            background: 'var(--primary)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'white',
-            fontWeight: 800,
-            fontSize: '0.8rem'
-          }}>
-            {currentUser?.nama ? currentUser.nama.substring(0, 2).toUpperCase() : 'BP'}
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--text-main)' }}>
-              {currentUser?.nama || 'Pengguna BPS'}
+        <div className="nb-menu-wrap" ref={refProfil}>
+          <button type="button" className="nb-profil" onClick={() => setMenuProfil((b) => !b)}
+            aria-haspopup="true" aria-expanded={menuProfil} aria-label={`Akun: ${nama}`}>
+            <span className="nb-avatar" aria-hidden="true">{inisial(nama)}</span>
+            <span className="nb-profil-teks">
+              <span className="nb-profil-nama" title={nama}>{nama}</span>
+              <span className="nb-profil-peran">{currentRole?.name || ''}</span>
             </span>
-            <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-              {currentRole?.badge || 'Kabupaten Pasaman'}
-            </span>
-          </div>
-
-          <button
-            onClick={handleConfirmLogout}
-            className="btn btn-secondary"
-            style={{ padding: '6px 10px', fontSize: '0.78rem', gap: '4px', marginLeft: '4px', color: '#ef4444' }}
-            title="Keluar / Logout Akun"
-          >
-            <LogOut size={14} />
-            <span>Keluar</span>
+            <ChevronDown size={14} className={`nb-panah ${menuProfil ? 'nb-panah-buka' : ''}`} aria-hidden="true" />
           </button>
+          {menuProfil && (
+            <div className="nb-menu nb-menu-profil" role="menu">
+              <div className="nb-menu-kepala">
+                <strong>{nama}</strong>
+                {currentUser?.nip && <span>{currentUser.nip}</span>}
+                {currentRole?.name && <span className="nb-menu-peran">{currentRole.name}</span>}
+              </div>
+              {onGantiSandi && (
+                <button type="button" role="menuitem" className="nb-menu-item" onClick={() => { setMenuProfil(false); onGantiSandi(); }}>
+                  <KeyRound size={15} aria-hidden="true" /> <span>Ubah Kata Sandi</span>
+                </button>
+              )}
+              <button type="button" role="menuitem" className="nb-menu-item nb-menu-keluar" onClick={keluar}>
+                <LogOut size={15} aria-hidden="true" /> <span>Keluar</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </header>

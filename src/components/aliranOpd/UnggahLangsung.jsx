@@ -3,7 +3,7 @@ import { Download, Eye, FileSpreadsheet, FolderUp, Loader2, Search, Trash2, Uplo
 import Modal from '../Modal';
 import { api } from '../../services/aliranOpdApi';
 import GridExcel from './GridExcel';
-import { Galat, Kosong, Memuat, Paginasi, fmtUkuran, fmtWaktu, useMuat } from './Bersama';
+import { Galat, Kosong, Memuat, Paginasi, daftarTahun, fmtUkuran, fmtWaktu, useMuat } from './Bersama';
 
 const UKURAN_MAKS = 5 * 1024 * 1024;
 const SARAN_PERIODE = ['Triwulan I', 'Triwulan II', 'Triwulan III', 'Triwulan IV', 'Semester I', 'Semester II', 'Tahunan'];
@@ -26,7 +26,7 @@ export default function UnggahLangsung({ pengguna, referensi }) {
     return () => clearTimeout(t);
   }, [ketikan]);
 
-  const tahunPilihan = [...new Set([...referensi.tahun, new Date().getFullYear()])].sort((a, b) => b - a);
+  const tahunPilihan = daftarTahun(referensi.tahun);
 
   return (
     <div className="adopd-tumpuk">

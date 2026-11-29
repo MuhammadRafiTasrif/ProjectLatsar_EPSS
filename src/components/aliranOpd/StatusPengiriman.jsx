@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { CheckCircle2, Download, Loader2, MessageSquareWarning, RotateCcw, Table2, LayoutGrid } from 'lucide-react';
 import Modal from '../Modal';
 import { api } from '../../services/aliranOpdApi';
-import { BadgeStatus, Galat, Kosong, Memuat, fmtWaktu, useMuat } from './Bersama';
+import { BadgeStatus, Galat, Kosong, Memuat, daftarTahun, fmtWaktu, useMuat } from './Bersama';
 
 const URUTAN_STATUS = ['Belum Mengirim', 'Sudah Mengirim', 'Perlu Perbaikan', 'Terverifikasi'];
 
@@ -13,7 +13,7 @@ export default function StatusPengiriman({ pengguna, referensi, daftarAliran, ta
   const [pilihan, setPilihan] = useState(null);
   const hasil = useMuat(() => api.status({ tahun, aliranId }), [tahun, aliranId]);
   const d = hasil.data;
-  const tahunPilihan = [...new Set([...referensi.tahun, new Date().getFullYear()])].sort((a, b) => b - a);
+  const tahunPilihan = daftarTahun(referensi.tahun);
 
   return (
     <div className="adopd-tumpuk">
@@ -45,12 +45,12 @@ export default function StatusPengiriman({ pengguna, referensi, daftarAliran, ta
             ))}
           </dl>
           <p className="adopd-teks-redup adopd-catatan-ringkasan">
-            Dihitung per kombinasi aliran data, OPD, dan periode yang sudah dibuat untuk tahun {tahun}.
+            Dihitung per data, instansi, dan triwulan di tahun {tahun}.
           </p>
 
           {d.aliran.length === 0 && (
             <div className="adopd-panel">
-              <Kosong ikon={LayoutGrid} judul="Belum ada aliran data aktif yang ditugaskan" deskripsi="Status akan tampil setelah aliran data ditugaskan ke OPD." />
+              <Kosong ikon={LayoutGrid} judul="Belum ada data yang ditugaskan" deskripsi="Status tampil setelah template dibuat dan instansinya dipilih di Atur Template." />
             </div>
           )}
 

@@ -75,7 +75,7 @@ export default function PratinjauExcel({ nama, bentuk, kolom = [], matriks, tahu
         {bentuk === 'matriks' && (
           adaMatriks ? (
             <div className="pxl-matriks">
-              <p className="pxl-judul-matriks">{nama || 'Nama aliran data'} Tahun {tahun}</p>
+              <p className="pxl-judul-matriks">{nama || 'Nama data'} Tahun {tahun}</p>
               <TabelMatriks matriks={matriks} tahun={tahun} padat judul="Pratinjau template" />
             </div>
           ) : (

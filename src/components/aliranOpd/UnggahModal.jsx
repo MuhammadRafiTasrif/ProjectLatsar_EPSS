@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Loader2, RotateCcw, Save, Table2, UploadCloud } from 'lucide-react';
 import Modal from '../Modal';
 import { api } from '../../services/aliranOpdApi';
-import { NAMA_TW, fmtNilai, fmtUkuran, fmtWaktu } from './Bersama';
+import { NAMA_TW, daftarTahun, fmtNilai, fmtUkuran, fmtWaktu } from './Bersama';
 import TabelMatriks from './TabelMatriks';
 
 const UKURAN_MAKS = 5 * 1024 * 1024;
@@ -31,7 +31,7 @@ export default function UnggahModal({ pengguna, referensi, daftarAliran, awal, o
     () => (aliran ? referensi.opd.filter((o) => aliran.opdIds.includes(o.id)) : []),
     [aliran, referensi.opd]
   );
-  const tahunPilihan = [...new Set([...referensi.tahun, new Date().getFullYear()])].sort((a, b) => b - a);
+  const tahunPilihan = daftarTahun(referensi.tahun);
   const konteks = {
     aliranId: form.aliranId,
     opdId: admin ? form.opdId : undefined,

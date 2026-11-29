@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, Download, Loader2, Search, Table2 } from 'lucide-react';
 import { api } from '../../services/aliranOpdApi';
-import { Galat, Kosong, Memuat, NAMA_TW, Paginasi, fmtAngka, fmtNilai, useMuat } from './Bersama';
+import { Galat, Kosong, Memuat, NAMA_TW, Paginasi, daftarTahun, fmtAngka, fmtNilai, useMuat } from './Bersama';
 import TabelMatriks from './TabelMatriks';
 
 const angka = (k) => ['angka', 'bulat', 'persen'].includes(k.tipe);
@@ -66,7 +66,7 @@ export default function TabelData({ pengguna, referensi, daftarAliran, aliranAwa
     }
   };
 
-  const tahunPilihan = [...new Set([...referensi.tahun, new Date().getFullYear()])].sort((a, b) => b - a);
+  const tahunPilihan = daftarTahun(referensi.tahun);
   const opdPilihan = aliran ? referensi.opd.filter((o) => aliran.opdIds.includes(o.id)) : [];
   const tampilOpd = admin && !f.opdId;
   const tampilPeriode = aliran?.periode === 'triwulanan' && !f.triwulan;
@@ -86,7 +86,7 @@ export default function TabelData({ pengguna, referensi, daftarAliran, aliranAwa
   if (!daftarAliran.length) {
     return (
       <div className="adopd-panel">
-        <Kosong ikon={Table2} judul="Belum ada aliran data" deskripsi="Tabel data akan muncul setelah ada aliran data yang ditugaskan." />
+        <Kosong ikon={Table2} judul="Belum ada data" deskripsi="Tabel muncul setelah template dibuat di Atur Template dan instansi mengirim datanya." />
       </div>
     );
   }

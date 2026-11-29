@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Home,
   LayoutDashboard,
@@ -13,6 +13,7 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   LogOut
 } from 'lucide-react';
 
@@ -27,20 +28,19 @@ export default function Sidebar({
   currentRole,
   setRole,
   roles,
-  onLogout
+  onLogout,
+  akunBps = false
 }) {
-  const isAdmin = currentRole?.id === 'role-admin' ||
-    currentRole?.id?.includes('admin') ||
-    currentRole?.name?.toLowerCase().includes('admin') ||
-    Boolean(currentRole?.permissions?.manageRoles) ||
-    Boolean(currentPermissions?.manageRoles);
+  // Ditentukan dari akun yang login (BPS), bukan dari izin peran yang sedang dilihat,
+  // supaya akun OPD tidak bisa berpindah peran atau membuka Manajemen Role.
+  const isAdmin = akunBps;
 
   const menuItems = [
     { id: 'home', label: 'Beranda SIMPONITAS', icon: Home },
     { id: 'dashboard', label: 'Dashboard Utama', icon: LayoutDashboard },
-    { id: 'masterOpd', label: 'Daftar OPD', icon: Building },
+    { id: 'masterOpd', label: 'Daftar OPD', icon: Building, induk: 'dashboard' },
     { id: 'permohonan', label: 'Layanan Pembinaan', icon: FilePlus, perm: 'submitPembinaan' },
-    { id: 'riwayat', label: 'Riwayat Pembinaan', icon: History, requireInternal: true },
+    { id: 'riwayat', label: 'Riwayat Pembinaan', icon: History, requireInternal: true, induk: 'permohonan' },
     { id: 'kompromin', label: 'Repository Kompromin', icon: FileText },
     { id: 'aliranExcel', label: 'Aliran Data OPD', icon: FileSpreadsheet },
     { id: 'knowledgeBase', label: 'Knowledgebase', icon: BookOpen },
@@ -50,7 +50,7 @@ export default function Sidebar({
   // Filter menu items so sidebar ONLY displays features permitted for the active role
   const visibleMenuItems = menuItems.filter(item => {
     if (item.id === 'roleManagement') {
-      return isAdmin || Boolean(currentPermissions?.manageRoles);
+      return isAdmin;
     }
     if (item.isSpecial) {
       return Boolean(currentPermissions[item.perm]);
@@ -65,6 +65,37 @@ export default function Sidebar({
   const handleNavClick = (item) => {
     setActiveTab(item.id);
     if (onClose) onClose();
+  };
+
+  // Submenu terbuka otomatis bila halaman aktif ada di dalamnya; selain itu bisa dibuka dan ditutup sendiri.
+  const [terbuka, setTerbuka] = useState({});
+  const anakDari = (id) => visibleMenuItems.filter((m) => m.induk === id);
+  const indukAktif = visibleMenuItems.find((m) => m.id === activeTab)?.induk;
+  const isTerbuka = (id) => terbuka[id] ?? (activeTab === id || indukAktif === id);
+  const alihkan = (id) => setTerbuka((t) => ({ ...t, [id]: !isTerbuka(id) }));
+
+  const renderTombol = (item, { anak = false } = {}) => {
+    const Icon = item.icon;
+    const isActive = activeTab === item.id;
+    return (
+      <button
+        className={`nav-item ${anak ? 'nav-item-anak' : ''} ${isActive ? 'active' : ''}`}
+        onClick={() => handleNavClick(item)}
+        aria-current={isActive ? 'page' : undefined}
+        style={{ textAlign: 'left', justifyContent: isCollapsed ? 'center' : 'flex-start' }}
+        title={item.label}
+      >
+        <span className="icon" style={{ flexShrink: 0 }}>
+          <Icon size={anak ? 16 : 18} color={isActive ? '#ffffff' : (item.isSpecial ? '#f79039' : 'currentColor')} />
+        </span>
+        <span className="nav-item-label" style={{ flex: 1, textAlign: 'left' }}>{item.label}</span>
+        {item.isSpecial && (
+          <span className="badge badge-primary" style={{ fontSize: '0.65rem', padding: '2px 6px', flexShrink: 0 }}>
+            Control
+          </span>
+        )}
+      </button>
+    );
   };
 
   return (
@@ -159,36 +190,33 @@ export default function Sidebar({
         )}
 
         <ul className="nav-menu">
-          {visibleMenuItems.map(item => {
-            const Icon = item.icon;
-            const isAllowed = item.id === 'roleManagement'
-              ? (isAdmin || Boolean(currentPermissions?.manageRoles))
-              : (item.isSpecial ? Boolean(currentPermissions[item.perm]) : true);
-            const isActive = activeTab === item.id;
-
+          {visibleMenuItems.filter((item) => !item.induk || isCollapsed).map((item) => {
+            const anak = isCollapsed ? [] : anakDari(item.id);
+            if (!anak.length) {
+              return <li key={item.id} style={{ width: '100%', textAlign: 'left' }}>{renderTombol(item, { anak: Boolean(item.induk) })}</li>;
+            }
+            const buka = isTerbuka(item.id);
+            const idSub = `nav-sub-${item.id}`;
             return (
-              <li key={item.id} style={{ width: '100%', textAlign: 'left' }}>
-                <button
-                  className={`nav-item ${isActive ? 'active' : ''}`}
-                  onClick={() => handleNavClick(item)}
-                  style={{
-                    opacity: isAllowed ? 1 : 0.45,
-                    cursor: isAllowed ? 'pointer' : 'not-allowed',
-                    textAlign: 'left',
-                    justifyContent: isCollapsed ? 'center' : 'flex-start'
-                  }}
-                  title={!isAllowed ? `Fitur dibatasi untuk peran "${currentRole?.name}"` : item.label}
-                >
-                  <span className="icon" style={{ flexShrink: 0 }}>
-                    <Icon size={18} color={isActive ? '#ffffff' : isAllowed ? (item.isSpecial ? '#f79039' : 'currentColor') : 'var(--text-muted)'} />
-                  </span>
-                  <span className="nav-item-label" style={{ flex: 1, textAlign: 'left' }}>{item.label}</span>
-                  {item.isSpecial && (
-                    <span className="badge badge-primary" style={{ fontSize: '0.65rem', padding: '2px 6px', flexShrink: 0 }}>
-                      Control
-                    </span>
-                  )}
-                </button>
+              <li key={item.id} className="nav-grup" style={{ width: '100%', textAlign: 'left' }}>
+                <div className="nav-grup-baris">
+                  {renderTombol(item)}
+                  <button
+                    type="button"
+                    className={`nav-grup-panah ${activeTab === item.id ? 'active' : ''}`}
+                    onClick={() => alihkan(item.id)}
+                    aria-expanded={buka}
+                    aria-controls={idSub}
+                    aria-label={`${buka ? 'Tutup' : 'Buka'} submenu ${item.label}`}
+                  >
+                    <ChevronDown size={16} className={buka ? 'nav-grup-panah-buka' : ''} aria-hidden="true" />
+                  </button>
+                </div>
+                {buka && (
+                  <ul id={idSub} className="nav-sub">
+                    {anak.map((c) => <li key={c.id}>{renderTombol(c, { anak: true })}</li>)}
+                  </ul>
+                )}
               </li>
             );
           })}

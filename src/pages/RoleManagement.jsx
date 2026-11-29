@@ -24,6 +24,7 @@ import {
   RotateCcw
 } from 'lucide-react';
 import { upsertUserToSupabase, deleteUserFromSupabase, upsertRoleToSupabase, deleteRoleFromSupabase } from '../services/supabaseService';
+import { aturSandiPengguna } from '../services/authService';
 
 export default function RoleManagement({
   roleData,
@@ -75,7 +76,7 @@ export default function RoleManagement({
     status: 'Aktif'
   });
   const [showFormPassword, setShowFormPassword] = useState(false);
-  const [revealedPasswords, setRevealedPasswords] = useState({});
+  const [menyimpanUser, setMenyimpanUser] = useState(false);
 
   // Modals State for Role CRUD
   const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
@@ -147,7 +148,7 @@ export default function RoleManagement({
       instansi: 'BPS Kabupaten Pasaman',
       opdId: '',
       roleId: roleData.roles[0]?.id || 'role-admin',
-      password: 'bps1309pasaman',
+      password: '',
       status: 'Aktif'
     });
     setIsUserModalOpen(true);
@@ -162,68 +163,60 @@ export default function RoleManagement({
       instansi: usr.instansi || 'BPS Kabupaten Pasaman',
       opdId: usr.opdId || '',
       roleId: usr.roleId || roleData.roles[0]?.id,
-      password: usr.password || 'bps1309pasaman',
+      password: '',
       status: usr.status || 'Aktif'
     });
     setIsUserModalOpen(true);
   };
 
-  const handleSaveUser = (e) => {
+  const handleSaveUser = async (e) => {
     e.preventDefault();
     if (!userFormData.nip.trim() || !userFormData.nama.trim()) {
       beriPesan('NIP/Username dan Nama Lengkap wajib diisi.', 'galat');
       return;
     }
-
-    if (editingUser) {
-      // Update existing user
-      let updatedUserObj = null;
-      const updatedList = userList.map(u => {
-        if (u.id === editingUser.id) {
-          updatedUserObj = {
-            ...u,
-            nip: userFormData.nip.trim(),
-            nama: userFormData.nama.trim(),
-            email: userFormData.email.trim(),
-            instansi: userFormData.instansi,
-            opdId: userFormData.opdId,
-            roleId: userFormData.roleId,
-            password: userFormData.password,
-            status: userFormData.status
-          };
-          return updatedUserObj;
-        }
-        return u;
-      });
-      if (setUserList) setUserList(updatedList);
-      if (updatedUserObj) upsertUserToSupabase(updatedUserObj);
-      triggerNotification(`Pengguna "${userFormData.nama}" berhasil diperbarui.`);
-    } else {
-      // Check duplicate NIP
-      const existing = userList.find(u => u.nip.toLowerCase() === userFormData.nip.trim().toLowerCase());
-      if (existing) {
-        beriPesan(`NIP / Username "${userFormData.nip}" sudah terdaftar di sistem.`, 'galat');
-        return;
-      }
-
-      // Create new user
-      const newUser = {
-        id: `usr-${Date.now()}`,
-        nip: userFormData.nip.trim(),
-        nama: userFormData.nama.trim(),
-        email: userFormData.email.trim(),
-        instansi: userFormData.instansi,
-        opdId: userFormData.opdId,
-        roleId: userFormData.roleId,
-        password: userFormData.password || 'bps1309pasaman',
-        status: userFormData.status
-      };
-      if (setUserList) setUserList([newUser, ...userList]);
-      upsertUserToSupabase(newUser);
-      triggerNotification(`Pengguna baru "${newUser.nama}" berhasil ditambahkan.`);
+    const sandi = userFormData.password;
+    if (!editingUser && sandi.length < 8) {
+      beriPesan('Kata sandi akun baru minimal 8 karakter.', 'galat');
+      return;
+    }
+    if (editingUser && sandi && sandi.length < 8) {
+      beriPesan('Kata sandi baru minimal 8 karakter.', 'galat');
+      return;
+    }
+    if (!editingUser && userList.some((u) => u.nip.toLowerCase() === userFormData.nip.trim().toLowerCase())) {
+      beriPesan(`NIP / Username "${userFormData.nip}" sudah terdaftar di sistem.`, 'galat');
+      return;
     }
 
-    setIsUserModalOpen(false);
+    const isi = {
+      nip: userFormData.nip.trim(),
+      nama: userFormData.nama.trim(),
+      email: userFormData.email.trim(),
+      instansi: userFormData.instansi,
+      opdId: userFormData.opdId,
+      roleId: userFormData.roleId,
+      status: userFormData.status
+    };
+    const simpan = editingUser ? { ...editingUser, ...isi } : { id: `usr-${Date.now()}`, ...isi };
+    delete simpan.password;
+
+    setMenyimpanUser(true);
+    try {
+      await upsertUserToSupabase(simpan);
+      if (setUserList) {
+        setUserList(editingUser ? userList.map((u) => (u.id === simpan.id ? simpan : u)) : [simpan, ...userList]);
+      }
+      if (sandi) await aturSandiPengguna(simpan.id, sandi);
+      triggerNotification(editingUser
+        ? `Pengguna "${simpan.nama}" diperbarui${sandi ? ' beserta kata sandinya' : ''}.`
+        : `Pengguna baru "${simpan.nama}" ditambahkan dan sudah bisa login.`);
+      setIsUserModalOpen(false);
+    } catch (err) {
+      beriPesan(`Data pengguna tersimpan, tetapi kata sandi gagal diatur: ${err.message}`, 'galat');
+    } finally {
+      setMenyimpanUser(false);
+    }
   };
 
   const handleDeleteUser = (usr) => {
@@ -234,13 +227,6 @@ export default function RoleManagement({
       deleteUserFromSupabase(usr.id);
       triggerNotification(`Akun pengguna "${usr.nama}" berhasil dihapus.`);
     }
-  };
-
-  const togglePasswordVisibility = (usrId) => {
-    setRevealedPasswords(prev => ({
-      ...prev,
-      [usrId]: !prev[usrId]
-    }));
   };
 
   // Filtered Users List
@@ -530,7 +516,6 @@ export default function RoleManagement({
                     <th>Nama Pengguna</th>
                     <th>Instansi / OPD</th>
                     <th>Role Akses</th>
-                    <th>Kata Sandi</th>
                     <th>Status</th>
                     <th style={{ textAlign: 'center' }}>Aksi Admin</th>
                   </tr>
@@ -538,14 +523,13 @@ export default function RoleManagement({
                 <tbody>
                   {filteredUsers.length === 0 ? (
                     <tr>
-                      <td colSpan={7} style={{ textAlign: 'center', padding: '2.5rem 1rem', color: 'var(--text-muted)' }}>
+                      <td colSpan={6} style={{ textAlign: 'center', padding: '2.5rem 1rem', color: 'var(--text-muted)' }}>
                         Tidak ditemukan pengguna yang sesuai filter pencarian.
                       </td>
                     </tr>
                   ) : (
                     filteredUsers.map(usr => {
                       const userRoleObj = roleData.roles.find(r => r.id === usr.roleId) || { name: 'Role Tidak Dikenal', badge: 'User' };
-                      const isRevealed = revealedPasswords[usr.id];
 
                       return (
                         <tr key={usr.id}>
@@ -563,21 +547,6 @@ export default function RoleManagement({
                             <span className="badge badge-primary" style={{ fontSize: '0.72rem' }}>
                               {userRoleObj.name}
                             </span>
-                          </td>
-                          <td>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                              <span style={{ fontFamily: 'monospace', fontSize: '0.8rem', color: isRevealed ? 'var(--text-main)' : 'var(--text-muted)' }}>
-                                {isRevealed ? (usr.password || 'bps1309pasaman') : '••••••••'}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => togglePasswordVisibility(usr.id)}
-                                style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '2px' }}
-                                title={isRevealed ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-                              >
-                                {isRevealed ? <EyeOff size={13} /> : <Eye size={13} />}
-                              </button>
-                            </div>
                           </td>
                           <td>
                             <span className={`badge ${usr.status === 'Aktif' ? 'badge-success' : 'badge-warning'}`}>
@@ -935,15 +904,18 @@ export default function RoleManagement({
 
           <div className="form-grid-2">
             <div className="form-group">
-              <label className="form-label">Kata Sandi Login</label>
+              <label className="form-label" htmlFor="rm-sandi">{editingUser ? 'Kata Sandi Baru' : 'Kata Sandi Login'}</label>
               <div style={{ position: 'relative' }}>
                 <input
                   type={showFormPassword ? 'text' : 'password'}
                   className="form-input"
-                  placeholder="Masukkan password..."
+                  id="rm-sandi"
+                  placeholder={editingUser ? 'Kosongkan bila tidak diganti' : 'Minimal 8 karakter'}
                   value={userFormData.password}
                   onChange={(e) => setUserFormData({ ...userFormData, password: e.target.value })}
-                  required
+                  autoComplete="new-password"
+                  required={!editingUser}
+                  minLength={8}
                 />
                 <button
                   type="button"
@@ -972,9 +944,9 @@ export default function RoleManagement({
             <button type="button" onClick={() => setIsUserModalOpen(false)} className="btn btn-secondary">
               Batal
             </button>
-            <button type="submit" className="btn btn-primary">
+            <button type="submit" className="btn btn-primary" disabled={menyimpanUser}>
               <Save size={15} />
-              <span>Simpan Pengguna</span>
+              <span>{menyimpanUser ? 'Menyimpan...' : 'Simpan Pengguna'}</span>
             </button>
           </div>
         </form>

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Lock, User, Eye, EyeOff, ShieldCheck, LogIn, Key, Building2, CheckCircle2, AlertCircle, Globe } from 'lucide-react';
+import { Lock, User, Eye, EyeOff, LogIn, Building2, CheckCircle2, AlertCircle, Globe, Loader2 } from 'lucide-react';
+import { masuk } from '../services/authService';
 
-export default function Login({ onLogin, roles = [], userList = [], opdList = [] }) {
+export default function Login({ onLogin, roles = [] }) {
   const [identityInput, setIdentityInput] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -34,117 +35,26 @@ export default function Login({ onLogin, roles = [], userList = [], opdList = []
     onLogin(guestUser, guestRole);
   };
 
-  // Pre-configured demo accounts for quick testing across 4 roles
-  const demoAccounts = [
-    {
-      roleId: 'role-admin',
-      roleNama: 'Admin Sistem BPS',
-      nip: '198501012010011001',
-      nama: 'Ir. Ahmad Fadhil, M.Si',
-      instansi: 'BPS Kabupaten Pasaman'
-    },
-    {
-      roleId: 'role-ketua-tim',
-      roleNama: 'Tim Statistik Sektoral BPS',
-      nip: '198702152012021002',
-      nama: 'Siti Rahmah, S.St, M.E',
-      instansi: 'Tim Statistik Sektoral BPS'
-    },
-    {
-      roleId: 'role-walidata-opd',
-      roleNama: 'Walidata OPD Pasaman',
-      nip: '198904122014031004',
-      nama: 'Drs. Hendra Utama',
-      instansi: 'Dinas Komunikasi dan Informatika'
-    },
-    {
-      roleId: 'role-produsen-opd',
-      roleNama: 'Produsen Data OPD',
-      nip: '199208222016042005',
-      nama: 'Dr. Rina Kartika',
-      instansi: 'Dinas Kesehatan'
-    }
-  ];
-
-  const handleQuickFill = (acc) => {
-    setIdentityInput(acc.nip);
-    setPassword('bps1309pasaman');
-    setErrorMsg('');
-  };
-
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
-
     if (!identityInput.trim()) {
-      setErrorMsg('Silakan masukkan NIP atau Email Pengguna.');
+      setErrorMsg('Masukkan username atau NIP.');
       return;
     }
-
     if (!password) {
-      setErrorMsg('Silakan masukkan kata sandi Anda.');
+      setErrorMsg('Masukkan kata sandi.');
       return;
     }
-
     setIsLoading(true);
-
-    setTimeout(() => {
+    try {
+      const pengguna = await masuk(identityInput, password);
+      const targetRole = roles.find((r) => r.id === pengguna.roleId) || roles.find((r) => r.id === 'role-publik') || roles[0];
+      onLogin({ ...pengguna, role: targetRole }, targetRole);
+    } catch (err) {
+      setErrorMsg(err.message);
       setIsLoading(false);
-      const cleanInput = identityInput.trim().toLowerCase();
-
-      // 1. Check against userList created by Admin
-      const matchedUser = userList.find(
-        u => u.nip?.toLowerCase() === cleanInput ||
-          (u.email && u.email.toLowerCase() === cleanInput)
-      );
-
-      if (matchedUser) {
-        if (matchedUser.status === 'Nonaktif') {
-          setErrorMsg('Akun Anda dinonaktifkan oleh Admin BPS. Silakan hubungi Administrator.');
-          return;
-        }
-
-        if (matchedUser.password && password !== matchedUser.password) {
-          setErrorMsg('Kata sandi yang Anda masukkan salah. Silakan coba lagi.');
-          return;
-        }
-
-        const targetRole = roles.find(r => r.id === matchedUser.roleId) || roles[0];
-        const loggedUser = {
-          nip: matchedUser.nip,
-          nama: matchedUser.nama,
-          email: matchedUser.email,
-          instansi: matchedUser.instansi,
-          role: targetRole
-        };
-        onLogin(loggedUser, targetRole);
-        return;
-      }
-
-      // 2. Fallback check for demo accounts or role matching
-      let matchedDemo = demoAccounts.find(
-        acc => acc.nip === cleanInput || acc.roleNama.toLowerCase().includes(cleanInput) || cleanInput.includes(acc.roleId.replace('role-', ''))
-      );
-
-      let targetRole = null;
-      if (matchedDemo) {
-        targetRole = roles.find(r => r.id === matchedDemo.roleId) || roles[0];
-      } else {
-        targetRole = roles.find(r =>
-          r.name?.toLowerCase().includes(cleanInput) ||
-          r.id.toLowerCase().includes(cleanInput)
-        ) || roles[0];
-      }
-
-      const loggedUser = {
-        nip: matchedDemo ? matchedDemo.nip : identityInput,
-        nama: matchedDemo ? matchedDemo.nama : `Pengguna ${targetRole.name || 'Sistem'}`,
-        instansi: matchedDemo ? matchedDemo.instansi : 'Pemerintah Kabupaten Pasaman',
-        role: targetRole
-      };
-
-      onLogin(loggedUser, targetRole);
-    }, 600);
+    }
   };
 
   return (
@@ -173,7 +83,7 @@ export default function Login({ onLogin, roles = [], userList = [], opdList = []
 
         {/* Error Alert Box */}
         {errorMsg && (
-          <div className="login-error-box">
+          <div className="login-error-box" role="alert">
             <AlertCircle size={16} />
             <span>{errorMsg}</span>
           </div>
@@ -183,7 +93,7 @@ export default function Login({ onLogin, roles = [], userList = [], opdList = []
         <form onSubmit={handleSubmit} className="login-form">
           <div className="form-group">
             <label className="form-label" htmlFor="identityInput">
-              NIP / Username / Email Terdaftar
+              Username atau NIP
             </label>
             <div className="input-with-icon">
               <User size={18} className="input-icon" />
@@ -191,7 +101,7 @@ export default function Login({ onLogin, roles = [], userList = [], opdList = []
                 id="identityInput"
                 type="text"
                 className="form-input"
-                placeholder="Masukkan NIP (Contoh: 198501012010011001)"
+                placeholder="Contoh: dinkes"
                 value={identityInput}
                 onChange={(e) => setIdentityInput(e.target.value)}
                 autoComplete="username"
@@ -202,7 +112,7 @@ export default function Login({ onLogin, roles = [], userList = [], opdList = []
 
           <div className="form-group">
             <label className="form-label" htmlFor="passwordInput">
-              Kata Sandi (Password)
+              Kata Sandi
             </label>
             <div className="input-with-icon">
               <Lock size={18} className="input-icon" />
@@ -221,6 +131,7 @@ export default function Login({ onLogin, roles = [], userList = [], opdList = []
                 className="password-toggle-btn"
                 onClick={() => setShowPassword(!showPassword)}
                 title={showPassword ? 'Sembunyikan Kata Sandi' : 'Tampilkan Kata Sandi'}
+                aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
               >
                 {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
@@ -233,7 +144,7 @@ export default function Login({ onLogin, roles = [], userList = [], opdList = []
             disabled={isLoading}
           >
             {isLoading ? (
-              <span>Memproses Autentikasi...</span>
+              <><Loader2 size={18} className="kompromin-spin" aria-hidden="true" /><span>Memeriksa akun...</span></>
             ) : (
               <>
                 <LogIn size={18} />
@@ -273,27 +184,6 @@ export default function Login({ onLogin, roles = [], userList = [], opdList = []
             <Globe size={18} />
             <span>Masuk Sebagai Tamu (Masyarakat Umum)</span>
           </button>
-        </div>
-
-        {/* Demo Quick Account Selector for 4 Roles */}
-        <div className="login-demo-section">
-          <div className="demo-section-title">
-            <Key size={14} color="var(--primary)" />
-            <span>Pilih Akun Demo Uji Coba (4 Role Hak Akses):</span>
-          </div>
-          <div className="demo-chips-grid">
-            {demoAccounts.map(acc => (
-              <button
-                key={acc.roleId}
-                type="button"
-                className="demo-chip-btn"
-                onClick={() => handleQuickFill(acc)}
-              >
-                <span className="demo-chip-role">{acc.roleNama}</span>
-                <span className="demo-chip-name">{acc.nama}</span>
-              </button>
-            ))}
-          </div>
         </div>
 
         {/* Footer Security Note */}

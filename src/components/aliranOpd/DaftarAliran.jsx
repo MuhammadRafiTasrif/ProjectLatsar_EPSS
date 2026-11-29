@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Building2, ChevronDown, ChevronRight, FileSpreadsheet, FolderUp, Paperclip, Search, X } from 'lucide-react';
 import { api } from '../../services/aliranOpdApi';
-import { BadgeStatus, Galat, Kosong, Memuat, NAMA_TW, fmtWaktu, useMuat } from './Bersama';
+import { BadgeStatus, Galat, Kosong, Memuat, NAMA_TW, daftarTahun, fmtWaktu, useMuat } from './Bersama';
 import { FormUnggah, KonfirmasiHapus, Penampil } from './UnggahLangsung';
 
 export const keteranganJadwal = (a) => {
@@ -27,7 +27,7 @@ export default function DaftarAliran({ pengguna, referensi, filter, setFilter, d
   const semuaAliran = daftar.data || [];
   const semuaLangsung = langsung.data?.daftar || [];
   const kata = cari.trim().toLowerCase();
-  const tahunPilihan = [...new Set([...referensi.tahun, new Date().getFullYear()])].sort((a, b) => b - a);
+  const tahunPilihan = daftarTahun(referensi.tahun);
   const adaTriwulanan = semuaAliran.some((a) => a.periode === 'triwulanan');
 
   // Susun kelompok per instansi, urut sesuai Daftar OPD.

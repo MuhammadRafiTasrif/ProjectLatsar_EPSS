@@ -43,18 +43,18 @@ export default function KelolaAliran({ referensi, onBerubah }) {
       <div className="adopd-panel adopd-panel-tabel">
         <div className="adopd-panel-kepala">
           <div>
-            <h3>Definisi Aliran Data</h3>
-            <p className="adopd-teks-redup">Template Excel dan aturan validasi dibentuk otomatis dari definisi kolom di sini.</p>
+            <h3>Daftar Template</h3>
+            <p className="adopd-teks-redup">Setiap template menentukan kolom yang diisi instansi dan seberapa sering datanya dikirim.</p>
           </div>
           <button type="button" className="btn btn-primary adopd-btn-kecil" onClick={() => { setPesan(''); setEdit({ baru: true }); }}>
-            <Plus size={14} aria-hidden="true" /> Tambah Aliran Data
+            <Plus size={14} aria-hidden="true" /> Tambah Template
           </button>
         </div>
         {pesan && <div className="adopd-alert adopd-alert-sukses" role="status">{pesan}</div>}
         {hasil.galat && <Galat galat={hasil.galat} onUlang={hasil.muatUlang} />}
         {hasil.memuat && !hasil.data && <Memuat />}
         {hasil.data && hasil.data.length === 0 && (
-          <Kosong ikon={Settings2} judul="Belum ada aliran data" deskripsi="Tambahkan aliran data pertama, tentukan kolomnya, lalu tugaskan ke OPD." />
+          <Kosong ikon={Settings2} judul="Belum ada template" deskripsi="Buat template pertama: tentukan kolomnya, lalu pilih instansi yang mengisi." />
         )}
         {hasil.data && hasil.data.length > 0 && (
           <div className="table-responsive">
@@ -63,9 +63,9 @@ export default function KelolaAliran({ referensi, onBerubah }) {
                 <tr>
                   <th scope="col">Kode</th>
                   <th scope="col">Nama</th>
-                  <th scope="col">Periode</th>
+                  <th scope="col">Dikirim</th>
                   <th scope="col">Bentuk</th>
-                  <th scope="col" className="adopd-angka">OPD</th>
+                  <th scope="col" className="adopd-angka">Instansi</th>
                   <th scope="col">Template</th>
                   <th scope="col">Status</th>
                   <th scope="col"><span className="adopd-sr">Aksi</span></th>
@@ -76,7 +76,7 @@ export default function KelolaAliran({ referensi, onBerubah }) {
                   <tr key={a.id}>
                     <td><span className="adopd-kode">{a.kode}</span></td>
                     <td>{a.nama}</td>
-                    <td>{a.bentuk === 'matriks' ? 'Per tahun' : a.periode === 'tahunan' ? 'Tahunan' : 'Triwulanan'}</td>
+                    <td>{a.bentuk === 'matriks' || a.periode === 'tahunan' ? 'Setahun sekali' : 'Setiap triwulan'}</td>
                     <td>{a.bentuk === 'matriks' ? `Matriks, ${a.matriks?.variabel?.length || 0} variabel` : `Daftar, ${a.kolom.length} kolom`}</td>
                     <td className="adopd-angka">{a.opdIds.length}</td>
                     <td>v{a.versiTemplate}</td>
@@ -133,9 +133,9 @@ function KonfirmasiHapus({ aliran, onTutup, onSelesai }) {
     }
   };
   return (
-    <Modal isOpen onClose={proses ? undefined : onTutup} title="Hapus aliran data?">
+    <Modal isOpen onClose={proses ? undefined : onTutup} title="Hapus template?">
       <p>
-        <strong>{aliran.nama}</strong> akan dihapus. Jika sudah ada data unggahan, aliran ini hanya dinonaktifkan agar
+        <strong>{aliran.nama}</strong> akan dihapus. Jika sudah ada data yang dikirim, template ini hanya dinonaktifkan agar
         data dan riwayatnya tidak hilang.
       </p>
       {galat && <div className="adopd-alert adopd-alert-galat" role="alert">{galat}</div>}
@@ -216,7 +216,7 @@ function EditorAliran({ aliran, referensi, onTutup, onTersimpan }) {
   const numerik = (t) => ['angka', 'bulat', 'persen'].includes(t);
 
   return (
-    <Modal isOpen onClose={proses ? undefined : onTutup} title={aliran ? `Ubah ${aliran.nama}` : 'Tambah Aliran Data'} className="adopd-modal-lebar adopd-modal-penuh">
+    <Modal isOpen onClose={proses ? undefined : onTutup} title={aliran ? `Ubah ${aliran.nama}` : 'Tambah Template'} className="adopd-modal-lebar adopd-modal-penuh">
       <form onSubmit={simpan} noValidate>
         <div className="adopd-rancang">
         <div className="adopd-rancang-isi">
@@ -230,7 +230,7 @@ function EditorAliran({ aliran, referensi, onTutup, onTersimpan }) {
               <span className="form-hint">Huruf kapital, angka, - atau _. Tertulis di template.</span>
             </div>
             <div className="form-group">
-              <label className="form-label" htmlFor="ed-nama">Nama aliran data</label>
+              <label className="form-label" htmlFor="ed-nama">Nama data</label>
               <input id="ed-nama" className="form-input" value={form.nama} maxLength={150}
                 onChange={(e) => setForm((f) => ({ ...f, nama: e.target.value }))} />
             </div>
@@ -247,15 +247,15 @@ function EditorAliran({ aliran, referensi, onTutup, onTersimpan }) {
             </div>
             {bentukMatriks ? (
               <div className="form-group">
-                <span className="form-label">Periode pelaporan</span>
-                <span className="adopd-nilai-tetap">Satu file per tahun</span>
+                <span className="form-label">Dikirim</span>
+                <span className="adopd-nilai-tetap">Setahun sekali (satu file per tahun)</span>
               </div>
             ) : (
               <div className="form-group">
-                <label className="form-label" htmlFor="ed-periode">Periode</label>
+                <label className="form-label" htmlFor="ed-periode">Dikirim</label>
                 <select id="ed-periode" className="form-select" value={form.periode} onChange={(e) => setForm((f) => ({ ...f, periode: e.target.value }))}>
-                  <option value="triwulanan">Triwulanan</option>
-                  <option value="tahunan">Tahunan</option>
+                  <option value="triwulanan">Setiap triwulan (4 kali setahun)</option>
+                  <option value="tahunan">Setahun sekali</option>
                 </select>
               </div>
             )}
@@ -263,7 +263,7 @@ function EditorAliran({ aliran, referensi, onTutup, onTersimpan }) {
               <span className="form-label">Status</span>
               <label className="adopd-cek">
                 <input type="checkbox" checked={form.aktif} onChange={(e) => setForm((f) => ({ ...f, aktif: e.target.checked }))} />
-                Aktif dan tampil untuk OPD
+                Aktif dan tampil untuk instansi
               </label>
             </div>
           </div>
@@ -275,8 +275,8 @@ function EditorAliran({ aliran, referensi, onTutup, onTersimpan }) {
         </fieldset>
 
         <fieldset className="adopd-fieldset">
-          <legend>OPD wajib mengisi ({form.opdIds.length} dipilih)</legend>
-          <input className="form-input adopd-select-kecil" type="search" placeholder="Saring nama OPD" aria-label="Saring nama OPD"
+          <legend>Instansi yang mengisi ({form.opdIds.length} dipilih)</legend>
+          <input className="form-input adopd-select-kecil" type="search" placeholder="Cari nama instansi" aria-label="Cari nama instansi"
             value={cariOpd} onChange={(e) => setCariOpd(e.target.value)} />
           <div className="adopd-opd-daftar">
             {opdTampil.map((o) => (
@@ -285,7 +285,7 @@ function EditorAliran({ aliran, referensi, onTutup, onTersimpan }) {
                 {o.nama}
               </label>
             ))}
-            {opdTampil.length === 0 && <span className="adopd-teks-redup">Tidak ada OPD yang cocok.</span>}
+            {opdTampil.length === 0 && <span className="adopd-teks-redup">Tidak ada instansi yang cocok.</span>}
           </div>
         </fieldset>
 
@@ -424,7 +424,7 @@ function EditorAliran({ aliran, referensi, onTutup, onTersimpan }) {
           <button type="button" className="btn btn-secondary" onClick={onTutup} disabled={proses}>Batal</button>
           <button type="submit" className="btn btn-primary" disabled={proses}>
             {proses ? <Loader2 size={16} className="kompromin-spin" aria-hidden="true" /> : <Save size={16} aria-hidden="true" />}
-            {proses ? 'Menyimpan...' : 'Simpan Aliran Data'}
+            {proses ? 'Menyimpan...' : 'Simpan Template'}
           </button>
         </div>
       </form>

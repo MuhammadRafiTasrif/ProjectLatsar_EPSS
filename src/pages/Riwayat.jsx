@@ -95,6 +95,25 @@ export default function Riwayat({
     .filter((p) => !kata || cocokCari([p.judulKegiatan, p.opdNama, p.keterangan]))
     .filter((p) => filterOpd === 'ALL' || p.opdId === filterOpd);
 
+  // Foto dari kegiatan yang sama digabung jadi satu album, supaya tidak muncul kartu berulang.
+  const albumGaleri = useMemo(() => {
+    const peta = new Map();
+    for (const p of filteredGallery) {
+      const kunci = p.pembinaanId && p.pembinaanId !== 'pem-custom'
+        ? p.pembinaanId
+        : `${p.judulKegiatan}|${p.opdId}|${p.tanggal}`;
+      if (!peta.has(kunci)) peta.set(kunci, { kunci, info: p, foto: [] });
+      peta.get(kunci).foto.push(p);
+    }
+    return [...peta.values()].sort((a, b) => new Date(b.info.tanggal) - new Date(a.info.tanggal));
+  }, [filteredGallery]);
+
+  const bukaAlbumGaleri = (album, idx = 0) => openLightboxAlbum(
+    album.foto.map((p) => ({ url: p.fotoUrl, caption: p.judulKegiatan, galeriId: p.id })),
+    idx,
+    album.info
+  );
+
   const hitungStatus = (status) => (status === 'ALL' ? pembinaanList.length : pembinaanList.filter((p) => p.status === status).length);
   const isFiltered = kata !== '' || filterOpd !== 'ALL' || filterStatus !== 'ALL';
   const handleResetFilters = () => {
@@ -281,10 +300,16 @@ export default function Riwayat({
     setPesan(`${newEntries.length} foto ditambahkan ke dokumentasi "${galleryFormData.judulKegiatan}".`);
   };
 
-  const handleDeleteGalleryPhoto = (photo) => {
-    if (!window.confirm(`Hapus foto "${photo.judulKegiatan}" dari dokumentasi?`)) return;
-    if (setGalleryList) setGalleryList(galleryList.filter((g) => g.id !== photo.id));
-    deleteGalleryFromSupabase(photo.id);
+  const handleDeleteGalleryPhoto = (galeriId) => {
+    if (!window.confirm('Hapus foto ini dari dokumentasi?')) return;
+    if (setGalleryList) setGalleryList(galleryList.filter((g) => g.id !== galeriId));
+    deleteGalleryFromSupabase(galeriId);
+    setLightboxAlbum((p) => {
+      if (!p) return p;
+      const sisa = p.photos.filter((x) => x.galeriId !== galeriId);
+      if (!sisa.length) return null;
+      return { ...p, photos: sisa, currentIndex: Math.min(p.currentIndex, sisa.length - 1) };
+    });
     setPesan('Foto dihapus.');
   };
 
@@ -378,7 +403,7 @@ export default function Riwayat({
         </div>
         {isFiltered && (
           <p className="rwy-hitungan">
-            {mode === 'kegiatan' ? `${filteredHistory.length} dari ${pembinaanList.length} kegiatan` : `${filteredGallery.length} dari ${galleryList.length} foto`}
+            {mode === 'kegiatan' ? `${filteredHistory.length} dari ${pembinaanList.length} kegiatan` : `${albumGaleri.length} kegiatan · ${filteredGallery.length} foto`}
             <button type="button" className="rwy-tautan" onClick={handleResetFilters}>Tampilkan semua</button>
           </p>
         )}
@@ -530,26 +555,31 @@ export default function Riwayat({
         </div>
       )}
 
-      {mode === 'foto' && filteredGallery.length > 0 && (
+      {mode === 'foto' && albumGaleri.length > 0 && (
         <ul className="rwy-galeri">
-          {filteredGallery.map((photo) => (
-            <li key={photo.id} className="rwy-galeri-item">
-              <button type="button" className="rwy-galeri-foto" onClick={() => openLightboxAlbum([{ url: photo.fotoUrl, caption: photo.judulKegiatan }], 0, photo)}
-                aria-label={`Perbesar foto ${photo.judulKegiatan}`}>
-                <img src={photo.fotoUrl} alt="" />
-              </button>
-              <div className="rwy-galeri-teks">
-                <h4>{photo.judulKegiatan}</h4>
-                <p className="rwy-sub">{photo.opdNama} · {formatDateIndo(photo.tanggal)}</p>
-                {photo.keterangan && <p className="rwy-galeri-ket">{photo.keterangan}</p>}
-              </div>
-              {isBpsUser && (
-                <button type="button" className="btn btn-secondary rwy-btn rwy-btn-hapus rwy-galeri-hapus" onClick={() => handleDeleteGalleryPhoto(photo)}>
-                  <Trash2 size={14} aria-hidden="true" /> Hapus foto
+          {albumGaleri.map((album) => {
+            const { info, foto } = album;
+            const tampil = foto.slice(0, 3);
+            const sisa = foto.length - tampil.length;
+            return (
+              <li key={album.kunci} className="rwy-galeri-item">
+                <button type="button" className={`rwy-kolase rwy-kolase-${tampil.length}`} onClick={() => bukaAlbumGaleri(album)}
+                  aria-label={`Buka ${foto.length} foto kegiatan ${info.judulKegiatan}`}>
+                  {tampil.map((p, i) => (
+                    <span key={p.id} className="rwy-kolase-sel">
+                      <img src={p.fotoUrl} alt="" loading="lazy" />
+                      {i === tampil.length - 1 && sisa > 0 && <span className="rwy-kolase-lebih">+{sisa}</span>}
+                    </span>
+                  ))}
+                  {foto.length > 1 && <span className="rwy-kolase-jumlah"><ImageIcon size={13} aria-hidden="true" /> {foto.length}</span>}
                 </button>
-              )}
-            </li>
-          ))}
+                <div className="rwy-galeri-teks">
+                  <h4>{info.judulKegiatan}</h4>
+                  <p className="rwy-sub">{info.opdNama} · {formatDateIndo(info.tanggal)}</p>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
 
@@ -674,6 +704,13 @@ export default function Riwayat({
             </p>
             {lightboxAlbum.keterangan && <p className="rwy-album-ket">{lightboxAlbum.keterangan}</p>}
             {lightboxAlbum.photos.length > 1 && <p className="form-hint">Gunakan tombol panah kiri dan kanan di keyboard untuk berpindah foto.</p>}
+            {isBpsUser && foto.galeriId && (
+              <div className="rwy-album-aksi">
+                <button type="button" className="btn btn-secondary rwy-btn rwy-btn-hapus" onClick={() => handleDeleteGalleryPhoto(foto.galeriId)}>
+                  <Trash2 size={14} aria-hidden="true" /> Hapus foto ini
+                </button>
+              </div>
+            )}
           </div>
         )}
       </Modal>

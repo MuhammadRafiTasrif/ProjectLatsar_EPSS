@@ -74,7 +74,7 @@ export default function HomeInfo({ onNavigate }) {
               <img src="/logo-simponitas.png" alt="" width="22" height="22" aria-hidden="true" />
               <span>SIMPONITAS BPS Kabupaten Pasaman</span>
             </span>
-            <span style={{
+            <span className="home-hero-label" style={{
               display: 'inline-flex',
               alignItems: 'center',
               gap: '6px',
@@ -99,7 +99,7 @@ export default function HomeInfo({ onNavigate }) {
           </p>
 
           {/* Quick CTA Actions */}
-          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '1.75rem' }}>
+          <div className="home-hero-cta" style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '1.75rem' }}>
             <button
               type="button"
               onClick={() => onNavigate && onNavigate('kompromin')}
@@ -150,7 +150,7 @@ export default function HomeInfo({ onNavigate }) {
           </div>
 
           {/* Feature Highlights with Location Caption */}
-          <div style={{
+          <div className="home-hero-fitur" style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
             gap: '0.85rem',

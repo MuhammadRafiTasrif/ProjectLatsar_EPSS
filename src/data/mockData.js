@@ -740,7 +740,6 @@ export const INITIAL_USER_LIST = [
     instansi: 'BPS Kabupaten Pasaman',
     opdId: '',
     roleId: 'role-admin',
-    password: 'bps1309pasaman',
     status: 'Aktif'
   },
   {
@@ -751,7 +750,6 @@ export const INITIAL_USER_LIST = [
     instansi: 'Tim Statistik Sektoral BPS',
     opdId: '',
     roleId: 'role-ketua-tim',
-    password: 'bps1309pasaman',
     status: 'Aktif'
   },
   {
@@ -762,7 +760,6 @@ export const INITIAL_USER_LIST = [
     instansi: 'Tim Statistik Sektoral BPS',
     opdId: '',
     roleId: 'role-ketua-tim',
-    password: 'bps1309pasaman',
     status: 'Aktif'
   },
   {
@@ -773,7 +770,6 @@ export const INITIAL_USER_LIST = [
     instansi: 'Dinas Komunikasi dan Informatika',
     opdId: 'opd-13',
     roleId: 'role-walidata-opd',
-    password: 'bps1309pasaman',
     status: 'Aktif'
   },
   {
@@ -784,7 +780,6 @@ export const INITIAL_USER_LIST = [
     instansi: 'Dinas Kesehatan',
     opdId: 'opd-4',
     roleId: 'role-produsen-opd',
-    password: 'bps1309pasaman',
     status: 'Aktif'
   }
 ];

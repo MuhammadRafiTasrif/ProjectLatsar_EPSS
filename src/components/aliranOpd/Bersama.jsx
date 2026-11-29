@@ -3,6 +3,16 @@ import { AlertTriangle, ChevronLeft, ChevronRight, Inbox, Loader2, RotateCcw } f
 
 export const NAMA_TW = ['TW I', 'TW II', 'TW III', 'TW IV'];
 
+// Pilihan tahun: 5 tahun ke belakang sampai 1 tahun ke depan dari tahun berjalan,
+// ditambah tahun lain yang sudah punya data. Urut dari yang terbaru.
+export const TAHUN_MUNDUR = 5;
+export const TAHUN_MAJU = 1;
+export function daftarTahun(tahunAda = []) {
+  const kini = new Date().getFullYear();
+  const rentang = Array.from({ length: TAHUN_MUNDUR + TAHUN_MAJU + 1 }, (_, i) => kini + TAHUN_MAJU - i);
+  return [...new Set([...rentang, ...tahunAda])].sort((a, b) => b - a);
+}
+
 export const fmtAngka = (n, maks = 2) =>
   typeof n === 'number' ? n.toLocaleString('id-ID', { maximumFractionDigits: maks }) : n ?? '';
 
