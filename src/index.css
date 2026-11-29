@@ -5155,3 +5155,120 @@ input:checked + .slider:before {
   .home-hero-fitur::-webkit-scrollbar { display: none; }
   .home-hero-fitur .home-hero-feature-card { flex: 0 0 78%; scroll-snap-align: start; padding: 0.85rem 0.95rem; }
 }
+
+/* ── Burung di tepi atas kartu beranda ──
+   Satu putaran 14 detik, berulang terus:
+   0-40% berjalan, 40-52% berhenti dan mematuk, 52-72% terbang pergi, 72-100% menghilang sebelum datang lagi. */
+.home-hero-wrap { position: relative; margin-top: 18px; }
+.burung {
+  --bulu: #f79039;
+  --bulu-gelap: #c2410c;
+  --perut: #fed7aa;
+  --putaran: 14s;
+  position: absolute;
+  top: -37px;
+  left: -60px;
+  z-index: 5;
+  pointer-events: none;
+  animation: burung-lintas var(--putaran) linear infinite;
+}
+.burung-svg { display: block; overflow: visible; }
+.burung-tubuh { fill: var(--bulu); }
+.burung-perut { fill: var(--perut); }
+.burung-ekor { fill: var(--bulu-gelap); }
+.burung-sayap path { fill: var(--bulu-gelap); }
+.burung-mata { fill: #1c1917; }
+.burung-paruh { fill: #facc15; }
+.burung-kaki path { stroke: #78350f; stroke-width: 1.8; stroke-linecap: round; fill: none; }
+
+.burung-badan { animation: burung-angguk 0.36s ease-in-out infinite; }
+.burung-kaki-a { transform-origin: 21px 36px; animation: burung-langkah 0.36s ease-in-out infinite; }
+.burung-kaki-b { transform-origin: 28px 36px; animation: burung-langkah 0.36s ease-in-out infinite reverse; }
+.burung-kepala { transform-origin: 34px 22px; animation: burung-patuk var(--putaran) ease-in-out infinite; }
+.burung-sayap { transform-origin: 18px 23px; animation: burung-kepak var(--putaran) linear infinite; }
+.burung-kaki { transform-origin: 25px 36px; animation: burung-lipat var(--putaran) ease-out infinite; }
+
+.burung-gelembung {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-md, 0 4px 10px rgba(0, 0, 0, 0.12));
+  color: var(--text-main);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-30%);
+  /* Sekali saja, pada putaran pertama. */
+  animation: burung-sapa var(--putaran) ease-out 1 both;
+}
+.burung-gelembung::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 24%;
+  border: 6px solid transparent;
+  border-top-color: var(--bg-card);
+}
+
+@keyframes burung-lintas {
+  0% { left: -60px; transform: translateY(0); opacity: 1; }
+  40% { left: 46%; transform: translateY(0); }
+  52% { left: 46%; transform: translateY(0); }
+  58% { transform: translateY(-30px); }
+  72% { left: calc(100% + 80px); transform: translateY(-190px); opacity: 1; }
+  72.1%, 100% { left: -60px; transform: translateY(0); opacity: 0; }
+}
+@keyframes burung-angguk { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.5px); } }
+@keyframes burung-langkah { 0%, 100% { transform: rotate(-16deg); } 50% { transform: rotate(16deg); } }
+@keyframes burung-patuk {
+  0%, 41%, 44%, 47%, 50%, 100% { transform: rotate(0); }
+  42.5%, 45.5%, 48.5% { transform: rotate(32deg) translateY(3px); }
+}
+@keyframes burung-kepak {
+  0%, 51.5% { transform: none; }
+  52% { transform: none; }
+  53% { transform: scaleY(-0.7) translateY(-6px); }
+  54% { transform: none; }
+  55% { transform: scaleY(-0.7) translateY(-6px); }
+  56% { transform: none; }
+  57% { transform: scaleY(-0.7) translateY(-6px); }
+  58% { transform: none; }
+  59% { transform: scaleY(-0.7) translateY(-6px); }
+  60% { transform: none; }
+  61% { transform: scaleY(-0.7) translateY(-6px); }
+  62% { transform: none; }
+  63% { transform: scaleY(-0.7) translateY(-6px); }
+  64% { transform: none; }
+  65% { transform: scaleY(-0.7) translateY(-6px); }
+  66% { transform: none; }
+  67% { transform: scaleY(-0.7) translateY(-6px); }
+  68% { transform: none; }
+  69% { transform: scaleY(-0.7) translateY(-6px); }
+  70% { transform: none; }
+  71% { transform: scaleY(-0.7) translateY(-6px); }
+  72%, 100% { transform: none; }
+}
+@keyframes burung-lipat {
+  0%, 52% { transform: none; opacity: 1; }
+  54%, 72% { transform: translateY(-5px) scaleY(0.4); opacity: 0.6; }
+  73%, 100% { transform: none; opacity: 1; }
+}
+@keyframes burung-sapa {
+  0%, 40% { opacity: 0; transform: translateX(-30%) translateY(6px) scale(0.8); }
+  42%, 50% { opacity: 1; transform: translateX(-30%) translateY(0) scale(1); }
+  53%, 100% { opacity: 0; transform: translateX(-30%) translateY(-4px); }
+}
+@media (max-width: 640px) {
+  .burung-svg { width: 44px; height: 33px; }
+  .burung { top: -30px; }
+}
+/* Tanpa animasi bila pengguna meminta gerakan dikurangi. */
+@media (prefers-reduced-motion: reduce) {
+  .burung { display: none; }
+  .home-hero-wrap { margin-top: 0; }
+}

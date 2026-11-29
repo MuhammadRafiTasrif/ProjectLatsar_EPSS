@@ -1,4 +1,5 @@
 import React from 'react';
+import Burung from '../components/Burung';
 import {
   Layers,
   ShieldCheck,
@@ -59,6 +60,8 @@ export default function HomeInfo({ onNavigate }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', paddingBottom: '1.5rem' }}>
 
       {/* Hero Showcase with BPS Pasaman Building Background */}
+      <div className="home-hero-wrap">
+      <Burung />
       <section className="home-hero-banner" aria-label="Beranda SIMPONITAS BPS Kabupaten Pasaman">
         <img
           src="/bgbps.jpg"
@@ -173,6 +176,7 @@ export default function HomeInfo({ onNavigate }) {
           </div>
         </div>
       </section>
+      </div>
 
       {/* Penjelasan Umum */}
       <section className="glass-card" style={{ padding: '1.5rem', borderRadius: 'var(--radius-lg)' }}>
