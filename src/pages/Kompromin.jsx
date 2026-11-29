@@ -1,5 +1,6 @@
 import React, { useState, useRef, useId } from 'react';
 import Modal from '../components/Modal';
+import PilihCari from '../components/PilihCari';
 import { beriPesan } from '../utils/pesan';
 import {
   FileText,
@@ -14,11 +15,9 @@ import {
   Trash2,
   Eye,
   Image as ImageIcon,
-  FileCheck,
   BookOpen,
   Search,
   Loader2,
-  AlertCircle,
   RotateCcw
 } from 'lucide-react';
 import { compressImageFile, formatBytes } from '../utils/helpers';
@@ -133,17 +132,12 @@ export default function Kompromin({
         coverUrl: displayUrl,
         coverFileName: displayName
       }));
-      setCoverStatus({
-        type: 'info',
-        message: pdfAutoCover
-          ? 'Menggunakan gambar sampul kustom. Klik "Gunakan Halaman 1 PDF" jika ingin kembali ke sampul otomatis.'
-          : 'Menggunakan gambar sampul kustom.'
-      });
+      setCoverStatus({ type: 'idle', message: '' });
     } catch (err) {
       console.error('Error compressing cover image:', err);
       setCoverStatus({
         type: 'error',
-        message: 'Gagal memproses gambar sampul. Silakan pilih file JPG atau PNG lain.'
+        message: 'Gambar sampul gagal dibaca. Pilih file JPG atau PNG lain.'
       });
     }
   };
@@ -166,7 +160,7 @@ export default function Kompromin({
       setPdfAutoCover(null);
       setCoverStatus({
         type: 'info',
-        message: 'Sampul otomatis halaman awal hanya tersedia untuk dokumen PDF. Unggah gambar sampul secara manual jika diperlukan.'
+        message: 'Sampul otomatis hanya untuk PDF. Anda bisa memakai gambar sampul sendiri.'
       });
       return;
     }
@@ -176,7 +170,7 @@ export default function Kompromin({
     setIsExtractingCover(true);
     setCoverStatus({
       type: 'loading',
-      message: 'Membuat sampul default dari halaman awal dokumen PDF...'
+      message: 'Membuat sampul dari halaman 1...'
     });
 
     try {
@@ -197,10 +191,7 @@ export default function Kompromin({
           message: `Sampul default otomatis diambil dari halaman awal PDF (${res.pageCount} halaman).`
         });
       } else {
-        setCoverStatus({
-          type: 'info',
-          message: 'Halaman awal PDF siap digunakan. Klik "Gunakan Halaman 1 PDF" jika ingin mengganti sampul kustom.'
-        });
+        setCoverStatus({ type: 'idle', message: '' });
       }
     } catch (err) {
       if (pdfExtractRequestRef.current !== requestId) return;
@@ -208,7 +199,7 @@ export default function Kompromin({
       setPdfAutoCover(null);
       setCoverStatus({
         type: 'error',
-        message: err?.message || 'Gagal membaca halaman awal PDF. Anda tetap dapat mengunggah gambar sampul secara manual.'
+        message: err?.message || 'Halaman 1 PDF gagal dibaca. Anda bisa memakai gambar sampul sendiri.'
       });
     } finally {
       if (pdfExtractRequestRef.current === requestId) {
@@ -549,85 +540,78 @@ export default function Kompromin({
       <Modal
         isOpen={isFormModalOpen}
         onClose={() => { setIsFormModalOpen(false); resetForm(); }}
-        title={editingItem ? 'Edit Publikasi Kompromin' : 'Terbitkan Publikasi Kompromin Baru'}
+        title={editingItem ? 'Ubah Publikasi' : 'Terbitkan Publikasi'}
       >
-        <form onSubmit={handleSavePublication} method="post">
-          {/* Interactive Pratinjau Mockup Buku */}
-          <div style={{
-            background: 'var(--bg-surface)',
-            borderRadius: 'var(--radius-md)',
-            padding: '1.1rem',
-            marginBottom: '1.25rem',
-            border: '1px solid var(--border-color)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '1.25rem',
-            flexWrap: 'wrap'
-          }}>
-            <div className="book-mockup-wrapper" style={{ flexShrink: 0, padding: 0 }}>
-              <div className="book-mockup-card" style={{ width: '100px', height: '140px', cursor: 'default' }}>
-                <div className="book-spine-effect"></div>
-                <div className="book-pages-stack"></div>
-                {isExtractingCover ? (
-                  <div className="book-mockup-placeholder" aria-live="polite">
-                    <Loader2 size={20} className="kompromin-spin" aria-hidden="true" />
-                    <span>Memproses halaman 1 PDF...</span>
-                  </div>
-                ) : formData.coverUrl ? (
-                  <img
-                    src={formData.coverUrl}
-                    alt="Pratinjau sampul publikasi"
-                    className="book-mockup-img"
-                  />
-                ) : (
-                  <div className="book-mockup-placeholder">
-                    <FileText size={20} aria-hidden="true" />
-                    <span>Halaman 1 PDF tampil di sini</span>
-                  </div>
-                )}
-                <div className="book-badge-overlay" style={{ fontSize: '0.6rem' }}>
-                  {formData.tahun || 2026}
+        <form onSubmit={handleSavePublication} method="post" className="kmp-form">
+          <div className="kmp-berkas">
+            <div className="kmp-sampul">
+              {isExtractingCover ? (
+                <div className="kmp-sampul-kosong" aria-live="polite">
+                  <Loader2 size={20} className="kompromin-spin" aria-hidden="true" />
                 </div>
-              </div>
+              ) : formData.coverUrl ? (
+                <img src={formData.coverUrl} alt="Sampul publikasi" />
+              ) : (
+                <div className="kmp-sampul-kosong">
+                  <BookOpen size={22} aria-hidden="true" />
+                  <span>Sampul</span>
+                </div>
+              )}
             </div>
 
-            <div style={{ flex: 1, minWidth: '180px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <BookOpen size={15} color="var(--primary)" aria-hidden="true" />
-                <span style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--text-main)' }}>
-                  Pratinjau Mockup Buku
-                </span>
-              </div>
-              <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                {formData.judul ? <strong>{formData.judul}</strong> : 'Judul publikasi akan tampil di sini'}
-              </p>
-              <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '4px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                <span>
-                  Sumber Sampul:{' '}
-                  <strong style={{ color: 'var(--text-main)' }}>
-                    {isExtractingCover
-                      ? 'Membaca halaman awal PDF...'
-                      : (formData.coverFileName || 'Otomatis dari halaman 1 PDF')}
-                  </strong>
-                </span>
-                <span>
-                  File Dokumen:{' '}
-                  <strong style={{ color: 'var(--text-main)' }}>
-                    {formData.fileName || 'Belum dipilih'}
-                  </strong>
-                </span>
+            <div className="kmp-berkas-isi">
+              <label className="form-label" htmlFor={`${formId}-dokumen`}>File publikasi</label>
+              <input
+                id={`${formId}-dokumen`}
+                name="dokumenPublikasi"
+                type="file"
+                accept=".pdf,.doc,.docx,.xlsx"
+                className="form-input kmp-input-file"
+                aria-describedby={`${formId}-dokumen-hint`}
+                onChange={handleDocumentFileChange}
+                required={!editingItem && !formData.fileUrl}
+              />
+              <span id={`${formId}-dokumen-hint`} className="form-hint">
+                {editingItem && formData.fileName ? `File sekarang: ${formData.fileName}. ` : ''}
+                PDF, Word, atau Excel. Halaman 1 PDF otomatis jadi sampul.
+              </span>
+
+              {['loading', 'error', 'info'].includes(coverStatus.type) && coverStatus.message && (
+                <p className={`kmp-catatan is-${coverStatus.type}`} role={coverStatus.type === 'error' ? 'alert' : 'status'}>
+                  {coverStatus.message}
+                </p>
+              )}
+
+              <div className="kmp-sampul-aksi">
+                <input
+                  ref={coverInputRef}
+                  id={`${formId}-cover`}
+                  type="file"
+                  accept="image/*"
+                  className="kmp-sr"
+                  onChange={handleCoverFileChange}
+                />
+                <label htmlFor={`${formId}-cover`} className="kmp-tautan" tabIndex={0}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); coverInputRef.current?.click(); } }}>
+                  <ImageIcon size={14} aria-hidden="true" /> {hasCustomCover ? 'Ganti gambar sampul' : 'Pakai gambar sampul sendiri'}
+                </label>
+                {pdfAutoCover && hasCustomCover && (
+                  <button type="button" onClick={handleUsePdfFirstPageCover} className="kmp-tautan">
+                    <RotateCcw size={14} aria-hidden="true" /> Kembali ke halaman 1 PDF
+                  </button>
+                )}
               </div>
             </div>
           </div>
 
           <div className="form-group">
-            <label className="form-label" htmlFor={`${formId}-judul`}>Judul Publikasi Kompromin</label>
+            <label className="form-label" htmlFor={`${formId}-judul`}>Judul</label>
             <input
               id={`${formId}-judul`}
               name="judul"
               type="text"
               className="form-input"
-              placeholder="Contoh: Kompilasi Produk Administrasi Kesehatan Pasaman 2026"
+              placeholder="Contoh: Kompromin Dinas Kesehatan 2026"
               value={formData.judul}
               onChange={(e) => setFormData({ ...formData, judul: e.target.value })}
               required
@@ -636,23 +620,19 @@ export default function Kompromin({
 
           <div className="kompromin-form-grid">
             <div className="form-group">
-              <label className="form-label" htmlFor={`${formId}-opd`}>Instansi OPD Penerbit</label>
-              <select
-                id={`${formId}-opd`}
-                name="opdId"
-                className="form-select"
+              <label className="form-label" id={`${formId}-opd`}>Instansi</label>
+              <PilihCari
+                labelId={`${formId}-opd`}
+                opsi={opdList.map((opd) => ({ value: opd.id, label: opd.nama, sub: opd.kode }))}
                 value={formData.opdId}
-                onChange={(e) => setFormData({ ...formData, opdId: e.target.value })}
-                required
-              >
-                {opdList.map(opd => (
-                  <option key={opd.id} value={opd.id}>{opd.nama}</option>
-                ))}
-              </select>
+                onChange={(id) => setFormData({ ...formData, opdId: id })}
+                placeholder="Ketik nama instansi"
+                kosong="Instansi tidak ditemukan"
+              />
             </div>
 
             <div className="form-group">
-              <label className="form-label" htmlFor={`${formId}-tahun`}>Tahun Pelaporan</label>
+              <label className="form-label" htmlFor={`${formId}-tahun`}>Tahun</label>
               <input
                 id={`${formId}-tahun`}
                 name="tahun"
@@ -666,7 +646,7 @@ export default function Kompromin({
           </div>
 
           <div className="form-group">
-            <label className="form-label" htmlFor={`${formId}-status`}>Status Verifikasi BPS</label>
+            <label className="form-label" htmlFor={`${formId}-status`}>Status</label>
             <select
               id={`${formId}-status`}
               name="statusVerifikasi"
@@ -675,111 +655,27 @@ export default function Kompromin({
               onChange={(e) => setFormData({ ...formData, statusVerifikasi: e.target.value })}
               required
             >
-              <option value="Terverifikasi">Terverifikasi & Diterbitkan</option>
-              <option value="Dalam Review">Dalam Review BPS</option>
+              <option value="Terverifikasi">Terbitkan sekarang</option>
+              <option value="Dalam Review">Tinjau BPS dulu</option>
             </select>
           </div>
 
           <div className="form-group">
-            <label className="form-label" htmlFor={`${formId}-ringkasan`}>Deskripsi / Ringkasan Publikasi</label>
+            <label className="form-label" htmlFor={`${formId}-ringkasan`}>
+              Ringkasan <span className="kmp-opsional">(boleh dikosongkan)</span>
+            </label>
             <textarea
               id={`${formId}-ringkasan`}
               name="ringkasan"
               className="form-input"
-              rows={3}
-              placeholder="Rangkuman cakupan indikator dan variabel data sektoral yang dihimpun..."
+              rows={2}
+              placeholder="Isi singkat publikasi ini"
               value={formData.ringkasan}
               onChange={(e) => setFormData({ ...formData, ringkasan: e.target.value })}
-              required
             />
           </div>
 
-          {/* File Upload Input: File Dokumen Kompromin PDF (Halaman 1 otomatis menjadi sampul default) */}
-          <div className="form-group">
-            <label
-              className="form-label"
-              htmlFor={`${formId}-dokumen`}
-              style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
-            >
-              <FileCheck size={16} color="var(--primary)" aria-hidden="true" />
-              <span>Upload File Dokumen Kompromin (PDF / Word)</span>
-            </label>
-            <input
-              id={`${formId}-dokumen`}
-              name="dokumenPublikasi"
-              type="file"
-              accept=".pdf,.doc,.docx,.xlsx"
-              className="form-input"
-              style={{ padding: '8px' }}
-              aria-describedby={`${formId}-dokumen-hint`}
-              onChange={handleDocumentFileChange}
-              required={!editingItem && !formData.fileUrl}
-            />
-            <span id={`${formId}-dokumen-hint`} className="form-hint">
-              Saat dokumen PDF diunggah, halaman awal publikasi otomatis dijadikan sampul default.
-            </span>
-
-            {coverStatus.type !== 'idle' && (
-              <div
-                className={`cover-status-banner is-${coverStatus.type}`}
-                role={coverStatus.type === 'error' ? 'alert' : 'status'}
-                aria-live="polite"
-              >
-                {coverStatus.type === 'loading' && (
-                  <Loader2 size={15} className="kompromin-spin" style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
-                )}
-                {coverStatus.type === 'success' && (
-                  <CheckCircle2 size={15} style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
-                )}
-                {coverStatus.type === 'error' && (
-                  <AlertCircle size={15} style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
-                )}
-                {coverStatus.type === 'info' && (
-                  <FileText size={15} style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
-                )}
-                <span>{coverStatus.message}</span>
-              </div>
-            )}
-          </div>
-
-          {/* File Upload Input: Gambar Sampul Kustom (Opsional) */}
-          <div className="form-group">
-            <label
-              className="form-label"
-              htmlFor={`${formId}-cover`}
-              style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
-            >
-              <ImageIcon size={16} color="var(--primary)" aria-hidden="true" />
-              <span>Upload Gambar Sampul Kustom (Opsional, JPG/PNG)</span>
-            </label>
-            <input
-              ref={coverInputRef}
-              id={`${formId}-cover`}
-              name="coverPublikasi"
-              type="file"
-              accept="image/*"
-              className="form-input"
-              style={{ padding: '8px' }}
-              aria-describedby={`${formId}-cover-hint`}
-              onChange={handleCoverFileChange}
-            />
-            <span id={`${formId}-cover-hint`} className="form-hint">
-              Kosongkan untuk tetap memakai halaman awal PDF sebagai sampul, atau unggah gambar untuk menggantinya.
-            </span>
-
-            {pdfAutoCover && hasCustomCover && (
-              <button
-                type="button"
-                onClick={handleUsePdfFirstPageCover}
-                className="btn btn-secondary cover-reset-btn"
-              >
-                <RotateCcw size={14} aria-hidden="true" />
-                <span>Gunakan Halaman 1 PDF</span>
-              </button>
-            )}
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '1.25rem' }}>
+          <div className="kmp-aksi">
             <button
               type="button"
               onClick={() => { setIsFormModalOpen(false); resetForm(); }}
@@ -788,13 +684,11 @@ export default function Kompromin({
             >
               Batal
             </button>
-            <button type="submit" className="btn btn-primary" disabled={isSaving || isExtractingCover}>
-              {isExtractingCover ? <Loader2 size={15} className="kompromin-spin" aria-hidden="true" /> : <Upload size={15} aria-hidden="true" />}
-              <span>
-                {isExtractingCover
-                  ? 'Membuat Sampul PDF...'
-                  : (isSaving ? 'Menyimpan ke Cloud...' : (editingItem ? 'Simpan Perubahan' : 'Upload & Terbitkan'))}
-              </span>
+            <button type="submit" className="btn btn-primary" disabled={isSaving || isExtractingCover || !formData.opdId}>
+              {isSaving || isExtractingCover
+                ? <Loader2 size={15} className="kompromin-spin" aria-hidden="true" />
+                : <Upload size={15} aria-hidden="true" />}
+              <span>{isExtractingCover ? 'Membuat sampul...' : isSaving ? 'Menyimpan...' : editingItem ? 'Simpan Perubahan' : 'Terbitkan'}</span>
             </button>
           </div>
         </form>

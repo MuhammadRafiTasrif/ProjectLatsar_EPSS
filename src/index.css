@@ -4694,3 +4694,69 @@ input:checked + .slider:before {
 .adopd-panduan-catatan p { margin: 0; }
 .adopd-panduan-catatan p + p { margin-top: 0.5rem; }
 .adopd-panduan-catatan strong { color: var(--text-main); }
+
+/* Form Terbitkan Publikasi (Kompromin), versi ringkas */
+.kmp-form .form-group { margin-bottom: 0.9rem; }
+.kmp-berkas {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  padding: 0.9rem;
+  margin-bottom: 1rem;
+  border: 1px dashed var(--border-color);
+  border-radius: var(--radius-md, 8px);
+  background: var(--bg-surface);
+}
+.kmp-sampul {
+  flex: 0 0 76px;
+  height: 106px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+}
+.kmp-sampul img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.kmp-sampul-kosong {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+.kmp-berkas-isi { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.kmp-input-file { padding: 6px; }
+.kmp-catatan { margin: 0; font-size: 0.8rem; color: var(--text-secondary); }
+.kmp-catatan.is-error { color: var(--danger, #b91c1c); }
+.kmp-sampul-aksi { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
+.kmp-tautan {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 0;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-main);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.kmp-tautan:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 2px; }
+.kmp-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.kmp-opsional { font-weight: 400; color: var(--text-secondary); }
+.kmp-aksi { display: flex; justify-content: flex-end; gap: 8px; margin-top: 1.1rem; }
+@media (max-width: 480px) {
+  .kmp-sampul { flex-basis: 60px; height: 84px; }
+}

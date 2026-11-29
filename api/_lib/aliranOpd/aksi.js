@@ -67,8 +67,12 @@ export const aksi = {
   async referensi({ pengguna }) {
     let q = db().from('opd').select('id, nama, kode').order('nama');
     if (pengguna.peran === 'operator') q = q.eq('id', pengguna.opdId);
-    const opd = cek(await q);
-    const periode = cek(await db().from('adopd_periode').select('*').order('tahun', { ascending: false }).order('triwulan'));
+    const [rOpd, rPeriode] = await Promise.all([
+      q,
+      db().from('adopd_periode').select('*').order('tahun', { ascending: false }).order('triwulan')
+    ]);
+    const opd = cek(rOpd);
+    const periode = cek(rPeriode);
     return {
       opd,
       periode: periode.map((p) => ({ ...p, nama: namaPeriode(p) })),
@@ -91,13 +95,17 @@ export const aksi = {
     const daftar = cek(await q);
     if (!daftar.length) return { aliran: [] };
     const ids = daftar.map((a) => a.id);
-    const kolom = cek(await db().from('adopd_kolom').select('*').in('aliran_id', ids).order('urutan'));
-    const penugasan = cek(await db().from('adopd_aliran_opd').select('aliran_id, opd_id').in('aliran_id', ids));
+    // Query yang tidak saling bergantung dijalankan bersamaan supaya tidak menunggu satu per satu.
+    const [rKolom, rPenugasan, periodeTahun] = await Promise.all([
+      db().from('adopd_kolom').select('*').in('aliran_id', ids).order('urutan'),
+      db().from('adopd_aliran_opd').select('aliran_id, opd_id').in('aliran_id', ids),
+      tahun ? pastikanPeriodeTahun(tahun) : []
+    ]);
+    const kolom = cek(rKolom);
+    const penugasan = cek(rPenugasan);
 
-    let periodeTahun = [];
     let upload = [];
     if (tahun) {
-      periodeTahun = await pastikanPeriodeTahun(tahun);
       if (periodeTahun.length) {
         let qu = db().from('adopd_upload')
           .select('aliran_id, opd_id, periode_id, versi, status, diunggah_pada, catatan_verifikasi')
@@ -346,18 +354,22 @@ export const aksi = {
       qa = qa.eq('id', query.aliranId);
     }
     const daftar = cek(await qa);
-    let penugasan = daftar.length
-      ? cek(await db().from('adopd_aliran_opd').select('aliran_id, opd_id').in('aliran_id', daftar.map((a) => a.id)))
-      : [];
+    const [rPenugasan, semuaPeriode] = await Promise.all([
+      daftar.length ? db().from('adopd_aliran_opd').select('aliran_id, opd_id').in('aliran_id', daftar.map((a) => a.id)) : { data: [] },
+      pastikanPeriodeTahun(tahun)
+    ]);
+    let penugasan = cek(rPenugasan);
     if (pengguna.peran === 'operator') penugasan = penugasan.filter((p) => p.opd_id === pengguna.opdId);
-    const periode = (await pastikanPeriodeTahun(tahun)).sort((a, b) => (a.triwulan ?? 9) - (b.triwulan ?? 9));
+    const periode = semuaPeriode.sort((a, b) => (a.triwulan ?? 9) - (b.triwulan ?? 9));
     const upload = penugasan.length && periode.length
       ? cek(await db().from('adopd_upload')
         .select('id, aliran_id, opd_id, periode_id, versi, status, diunggah_pada, jumlah_baris, catatan_verifikasi, nama_file, diunggah_oleh')
         .in('aliran_id', daftar.map((a) => a.id)).in('periode_id', periode.map((p) => p.id)).eq('is_aktif', true))
       : [];
-    const namaOpd = await petaNama('opd', penugasan.map((p) => p.opd_id));
-    const namaUser = await petaNama('users', upload.map((u) => u.diunggah_oleh));
+    const [namaOpd, namaUser] = await Promise.all([
+      petaNama('opd', penugasan.map((p) => p.opd_id)),
+      petaNama('users', upload.map((u) => u.diunggah_oleh))
+    ]);
     const ringkasan = { 'Belum Mengirim': 0, 'Sudah Mengirim': 0, 'Perlu Perbaikan': 0, Terverifikasi: 0 };
 
     const aliran = daftar.map((a) => {
@@ -422,10 +434,14 @@ export const aksi = {
     }
     const { data, error, count } = await q.range((hal - 1) * per, hal * per - 1);
     if (error) throw new GalatApi(500, 'Gagal memuat riwayat.');
-    const aliran = cek(await db().from('adopd_aliran').select('id, kode, nama').in('id', [...new Set(data.map((u) => u.aliran_id))]));
-    const periode = cek(await db().from('adopd_periode').select('*').in('id', [...new Set(data.map((u) => u.periode_id))]));
-    const namaOpd = await petaNama('opd', data.map((u) => u.opd_id));
-    const namaUser = await petaNama('users', data.flatMap((u) => [u.diunggah_oleh, u.diverifikasi_oleh]));
+    const [rAliran, rPeriode, namaOpd, namaUser] = await Promise.all([
+      db().from('adopd_aliran').select('id, kode, nama').in('id', [...new Set(data.map((u) => u.aliran_id))]),
+      db().from('adopd_periode').select('*').in('id', [...new Set(data.map((u) => u.periode_id))]),
+      petaNama('opd', data.map((u) => u.opd_id)),
+      petaNama('users', data.flatMap((u) => [u.diunggah_oleh, u.diverifikasi_oleh]))
+    ]);
+    const aliran = cek(rAliran);
+    const periode = cek(rPeriode);
     return {
       total: count ?? 0,
       hal,
