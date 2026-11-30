@@ -41,7 +41,7 @@ for (const u of lama) {
 console.log(`Pengguna lama dipindah ke login terenkripsi: ${pindah}`);
 if (sandiPendek.length) console.log(`  Sandi lama terlalu pendek, diganti sandi awal: ${sandiPendek.join(', ')}`);
 
-// 2. Akun per OPD.
+// 2. Akun per OPD. Hanya Dinas Kominfo yang menjadi Walidata; OPD lain menjadi Produsen Data.
 const opd = cek(await db.from('opd').select('id, kode, nama').order('nama'));
 const nipTerpakai = new Map(cek(await db.from('users').select('id, nip')).map((u) => [String(u.nip).toLowerCase(), u.id]));
 const daftar = [];
@@ -54,7 +54,7 @@ for (const o of opd) {
   if (!ada) {
     cek(await db.from('users').insert({
       id, nip: username, nama: `Operator ${o.nama}`, email: '', instansi: o.nama,
-      opd_id: o.id, role_id: 'role-walidata-opd', password: '', status: 'Aktif'
+      opd_id: o.id, role_id: username === 'diskominfo' ? 'role-walidata-opd' : 'role-produsen-opd', password: '', status: 'Aktif'
     }));
   }
   const hasil = await pastikanAkun(db, id, sandiAwal, { timpa: reset });
