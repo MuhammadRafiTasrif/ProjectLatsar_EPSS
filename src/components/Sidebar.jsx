@@ -14,7 +14,8 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronDown,
-  LogOut
+  LogOut,
+  ClipboardCheck
 } from 'lucide-react';
 
 export default function Sidebar({
@@ -41,6 +42,7 @@ export default function Sidebar({
     { id: 'masterOpd', label: 'Daftar OPD', icon: Building, induk: 'dashboard' },
     { id: 'permohonan', label: 'Layanan Pembinaan', icon: FilePlus, perm: 'submitPembinaan' },
     { id: 'riwayat', label: 'Riwayat Pembinaan', icon: History, requireInternal: true, induk: 'permohonan' },
+    { id: 'reviu', label: 'Reviu Pembinaan', icon: ClipboardCheck, requireInternal: true, induk: 'permohonan' },
     { id: 'kompromin', label: 'Repository Kompromin', icon: FileText },
     { id: 'aliranExcel', label: 'Aliran Data OPD', icon: FileSpreadsheet },
     { id: 'knowledgeBase', label: 'Knowledgebase', icon: BookOpen },
@@ -57,7 +59,7 @@ export default function Sidebar({
     }
     if (currentRole?.id === 'role-publik') {
       // Guest role hides internal submission & history modules
-      if (item.id === 'permohonan' || item.id === 'riwayat' || item.id === 'aliranExcel') return false;
+      if (item.id === 'permohonan' || item.id === 'riwayat' || item.id === 'reviu' || item.id === 'aliranExcel') return false;
     }
     return true;
   });

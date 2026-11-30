@@ -6,6 +6,7 @@ import Dashboard from './pages/Dashboard';
 import MasterOpd from './pages/MasterOpd';
 import Permohonan from './pages/Permohonan';
 import Riwayat from './pages/Riwayat';
+import Reviu from './pages/Reviu';
 import Kompromin from './pages/Kompromin';
 import AliranDataOpd from './pages/AliranDataOpd';
 import KnowledgeBase from './pages/KnowledgeBase';
@@ -410,6 +411,15 @@ export default function App() {
               opdList={opdList}
               currentRole={currentRole}
               currentPermissions={currentPermissions}
+            />
+          )}
+
+          {activeTab === 'reviu' && (
+            <Reviu
+              pembinaanList={pembinaanList}
+              opdList={opdList}
+              currentRole={currentRole}
+              currentUser={currentUser}
             />
           )}
 

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import Modal from '../components/Modal';
 import { beriPesan } from '../utils/pesan';
 import StatCard from '../components/StatCard';
+import KeteranganTahapan from '../components/KeteranganTahapan';
 import { upsertKomprominToSupabase } from '../services/supabaseService';
 import {
   Building2,
@@ -509,6 +510,8 @@ export default function Dashboard({
               </p>
             </div>
           </div>
+
+          <KeteranganTahapan />
 
           {/* Control Bar: Search & Filters Toolbar */}
           <div className="riwayat-controls-bar" style={{ padding: '0.75rem 1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
