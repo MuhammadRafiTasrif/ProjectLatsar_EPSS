@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Modal from '../components/Modal';
 import { beriPesan } from '../utils/pesan';
 import PilihCari from '../components/PilihCari';
@@ -27,15 +27,23 @@ export default function Permohonan({
   setPembinaanList,
   opdList,
   currentRole,
-  currentPermissions
+  currentPermissions,
+  currentUser
 }) {
   const isBpsUser = currentRole?.id === 'role-admin' || currentRole?.id === 'role-ketua-tim' || Boolean(currentPermissions.approvePembinaan);
   const isWalidataUser = currentRole?.id === 'role-walidata-opd';
   const isProdusenOpdUser = currentRole?.id === 'role-produsen-opd';
   const isPublikUser = currentRole?.id === 'role-publik';
 
-  // Selected OPD state for Produsen OPD simulation
-  const [selectedOpdId, setSelectedOpdId] = useState(opdList[0]?.id || 'opd-1');
+  // Instansi milik akun yang masuk. Produsen Data hanya boleh mengajukan untuk instansinya sendiri;
+  // Walidata boleh memilih instansi mana pun. Pilihan bebas tetap ada saat akun BPS "melihat sebagai" Produsen.
+  const opdAkun = opdList.some(o => o.id === currentUser?.opdId) ? currentUser.opdId : '';
+  const instansiTerkunci = isProdusenOpdUser && Boolean(opdAkun);
+
+  const [selectedOpdId, setSelectedOpdId] = useState(opdAkun || opdList[0]?.id || 'opd-1');
+  useEffect(() => {
+    if (opdAkun) setSelectedOpdId(opdAkun);
+  }, [opdAkun]);
   const activeOpdObj = opdList.find(o => o.id === selectedOpdId) || opdList[0];
 
   // Modals state
@@ -73,7 +81,7 @@ export default function Permohonan({
   // Reset OPD form
   const resetOpdForm = () => {
     setFormData({
-      opdId: isProdusenOpdUser ? selectedOpdId : (opdList[0]?.id || ''),
+      opdId: isProdusenOpdUser ? selectedOpdId : (opdAkun || opdList[0]?.id || ''),
       namaPIC: '',
       kontak: '',
       jenis: 'Pendampingan Penyusunan Kompromin',
@@ -344,7 +352,7 @@ export default function Permohonan({
           <p>{deskripsiPeran}</p>
         </div>
         <div className="page-header-actions">
-          {isProdusenOpdUser && (
+          {isProdusenOpdUser && !instansiTerkunci && (
             <label className="pmh-instansi">
               <Building2 size={15} aria-hidden="true" />
               <span>Instansi:</span>
@@ -477,14 +485,24 @@ export default function Permohonan({
         <form onSubmit={handleSaveOpdForm}>
           <div className="form-group">
             <label className="form-label" id="label-opd-pemohon">Instansi / OPD Pemohon</label>
-            <PilihCari
-              labelId="label-opd-pemohon"
-              opsi={opdList.map(opd => ({ value: opd.id, label: opd.nama, sub: opd.kode }))}
-              value={formData.opdId}
-              onChange={(id) => setFormData({ ...formData, opdId: id })}
-              placeholder="Ketik nama atau kode instansi"
-              kosong="Instansi tidak ditemukan"
-            />
+            {isProdusenOpdUser ? (
+              <input
+                className="form-input"
+                aria-labelledby="label-opd-pemohon"
+                value={opdList.find(o => o.id === formData.opdId)?.nama || ''}
+                readOnly
+                disabled
+              />
+            ) : (
+              <PilihCari
+                labelId="label-opd-pemohon"
+                opsi={opdList.map(opd => ({ value: opd.id, label: opd.nama, sub: opd.kode }))}
+                value={formData.opdId}
+                onChange={(id) => setFormData({ ...formData, opdId: id })}
+                placeholder="Ketik nama atau kode instansi"
+                kosong="Instansi tidak ditemukan"
+              />
+            )}
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>

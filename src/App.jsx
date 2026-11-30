@@ -397,6 +397,7 @@ export default function App() {
               opdList={opdList}
               currentRole={currentRole}
               currentPermissions={currentPermissions}
+              currentUser={currentUser}
             />
           )}
 
