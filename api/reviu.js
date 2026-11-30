@@ -8,7 +8,8 @@ import { idDariEmail } from './_lib/akun.js';
 const BUCKET = 'reviu-bukti';
 const PERAN_ADMIN = ['role-admin'];
 const PERAN_OPD = ['role-produsen-opd'];
-const STATUS = ['belum', 'berjalan', 'selesai'];
+const TERPENUHI = ['ya', 'tidak', ''];
+const VERIFIKASI = ['menunggu', 'diterima', 'perbaikan'];
 const UKURAN_MAKS = 5 * 1024 * 1024;
 const TIPE_BOLEH = {
   'application/pdf': 'pdf',
@@ -18,7 +19,7 @@ const TIPE_BOLEH = {
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx'
 };
-const MAKS_REKOMENDASI = 30;
+const MAKS_BUTIR = 40;
 
 const cek = ({ data, error }, pesan = 'Gagal mengakses database.') => {
   if (error) {
@@ -76,34 +77,65 @@ const keBaris = (r) => ({
   pembinaanId: r.pembinaan_id,
   tanggalReviu: r.tanggal_reviu,
   kesimpulan: r.kesimpulan || '',
+  indikator: Array.isArray(r.indikator) ? r.indikator : [],
   rekomendasi: Array.isArray(r.rekomendasi) ? r.rekomendasi : [],
   diperbaruiPada: r.updated_at
 });
 
 const teks = (v, maks) => String(v ?? '').trim().slice(0, maks);
 
-function bersihkanRekomendasi(daftar, pembinaanId) {
-  if (!Array.isArray(daftar)) throw new GalatApi(400, 'Daftar rekomendasi tidak valid.');
-  if (daftar.length > MAKS_REKOMENDASI) throw new GalatApi(422, `Maksimal ${MAKS_REKOMENDASI} rekomendasi.`);
-  return daftar.map((r, i) => {
+const tanggalAtauKosong = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '');
+
+// Bukti berupa satu berkas (di bucket, dalam folder pembinaan) dan/atau satu tautan.
+function bersihkanBukti(r, pembinaanId, label) {
+  const buktiTautan = teks(r.buktiTautan, 1000);
+  if (buktiTautan && !/^https?:\/\//i.test(buktiTautan)) {
+    throw new GalatApi(422, `Tautan bukti ${label} harus diawali http:// atau https://`);
+  }
+  const buktiPath = teks(r.buktiPath, 300);
+  if (buktiPath && !buktiPath.startsWith(`${pembinaanId}/`)) throw new GalatApi(400, 'Berkas bukti tidak valid.');
+  return { buktiTautan, buktiPath, buktiNama: buktiPath ? teks(r.buktiNama, 200) : '' };
+}
+
+function cekDaftar(daftar, nama) {
+  if (!Array.isArray(daftar)) throw new GalatApi(400, `Daftar ${nama} tidak valid.`);
+  if (daftar.length > MAKS_BUTIR) throw new GalatApi(422, `Maksimal ${MAKS_BUTIR} ${nama}.`);
+  return daftar;
+}
+
+function bersihkanIndikator(daftar, pembinaanId) {
+  return cekDaftar(daftar ?? [], 'indikator').map((r, i) => {
+    const nama = teks(r?.nama, 300);
+    if (!nama) throw new GalatApi(422, `Indikator nomor ${i + 1} belum diisi.`);
+    return {
+      id: teks(r.id, 64) || randomUUID(),
+      nama,
+      terpenuhi: TERPENUHI.includes(r.terpenuhi) ? r.terpenuhi : '',
+      catatan: teks(r.catatan, 2000),
+      ...bersihkanBukti(r, pembinaanId, `indikator nomor ${i + 1}`)
+    };
+  });
+}
+
+function bersihkanRekomendasi(daftar, pembinaanId, idIndikator) {
+  return cekDaftar(daftar ?? [], 'rekomendasi').map((r, i) => {
     const isi = teks(r?.teks, 500);
     if (!isi) throw new GalatApi(422, `Rekomendasi nomor ${i + 1} belum diisi.`);
-    const status = STATUS.includes(r.status) ? r.status : 'belum';
-    let buktiTautan = teks(r.buktiTautan, 1000);
-    if (buktiTautan && !/^https?:\/\//i.test(buktiTautan)) {
-      throw new GalatApi(422, `Tautan bukti rekomendasi nomor ${i + 1} harus diawali http:// atau https://`);
-    }
-    const buktiPath = teks(r.buktiPath, 300);
-    if (buktiPath && !buktiPath.startsWith(`${pembinaanId}/`)) throw new GalatApi(400, 'Berkas bukti tidak valid.');
+    const tindakLanjut = teks(r.tindakLanjut, 3000);
+    let verifikasi = VERIFIKASI.includes(r.verifikasi) ? r.verifikasi : 'menunggu';
+    // Perbaikan baru bisa diverifikasi setelah OPD menindaklanjutinya.
+    if (!tindakLanjut) verifikasi = 'menunggu';
+    const indikatorId = teks(r.indikatorId, 64);
     return {
       id: teks(r.id, 64) || randomUUID(),
       teks: isi,
-      sebelum: teks(r.sebelum, 2000),
-      sesudah: teks(r.sesudah, 2000),
-      status,
-      buktiTautan,
-      buktiPath,
-      buktiNama: buktiPath ? teks(r.buktiNama, 200) : ''
+      indikatorId: idIndikator.has(indikatorId) ? indikatorId : '',
+      tindakLanjut,
+      tanggalTindakLanjut: tindakLanjut ? tanggalAtauKosong(r.tanggalTindakLanjut) : '',
+      ...bersihkanBukti(r, pembinaanId, `perbaikan rekomendasi nomor ${i + 1}`),
+      verifikasi,
+      catatanVerifikasi: teks(r.catatanVerifikasi, 2000),
+      tanggalVerifikasi: verifikasi === 'menunggu' ? '' : tanggalAtauKosong(r.tanggalVerifikasi)
     };
   });
 }
@@ -132,16 +164,19 @@ const AKSI = {
     if (pem.status !== 'Selesai') throw new GalatApi(422, 'Reviu hanya untuk pembinaan yang sudah selesai.');
     const tanggal = teks(body.tanggalReviu, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) throw new GalatApi(422, 'Tanggal reviu belum diisi.');
-    const rekomendasi = bersihkanRekomendasi(body.rekomendasi, pembinaanId);
+    const indikator = bersihkanIndikator(body.indikator, pembinaanId);
+    const rekomendasi = bersihkanRekomendasi(body.rekomendasi, pembinaanId, new Set(indikator.map((x) => x.id)));
+    if (!indikator.length && !rekomendasi.length) throw new GalatApi(422, 'Isi minimal satu indikator atau rekomendasi.');
     const baris = cek(await db().from('reviu_pembinaan').upsert({
       pembinaan_id: pembinaanId,
       tanggal_reviu: tanggal,
       kesimpulan: teks(body.kesimpulan, 3000),
+      indikator,
       rekomendasi,
       diperbarui_oleh: p.id,
       updated_at: new Date().toISOString()
     }).select('*').single(), 'Reviu gagal disimpan.');
-    await rapikanBerkas(pembinaanId, new Set(rekomendasi.map((r) => r.buktiPath).filter(Boolean))).catch((e) => console.error('[reviu] rapikan', e));
+    await rapikanBerkas(pembinaanId, new Set([...indikator, ...rekomendasi].map((r) => r.buktiPath).filter(Boolean))).catch((e) => console.error('[reviu] rapikan', e));
     return { reviu: keBaris(baris) };
   },
 
@@ -173,8 +208,8 @@ const AKSI = {
     const path = teks(q.get('path'), 300);
     const pem = await ambilPembinaan(pembinaanId);
     if (p.opdId && pem.opd_id !== p.opdId) throw new GalatApi(403, 'Anda tidak punya akses ke bukti ini.');
-    const r = cek(await db().from('reviu_pembinaan').select('rekomendasi').eq('pembinaan_id', pembinaanId).maybeSingle());
-    const rek = (r?.rekomendasi || []).find((x) => x.buktiPath === path);
+    const r = cek(await db().from('reviu_pembinaan').select('indikator, rekomendasi').eq('pembinaan_id', pembinaanId).maybeSingle());
+    const rek = [...(r?.indikator || []), ...(r?.rekomendasi || [])].find((x) => x.buktiPath === path);
     if (!rek) throw new GalatApi(404, 'Berkas bukti tidak ditemukan.');
     const hasil = cek(await db().storage.from(BUCKET).createSignedUrl(path, 60, { download: rek.buktiNama || true }), 'Berkas gagal dibuka.');
     return { url: hasil.signedUrl };

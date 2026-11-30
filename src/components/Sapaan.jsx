@@ -1,11 +1,11 @@
 import React, { useEffect, useRef } from 'react';
 import { ArrowRight } from 'lucide-react';
 
-// Sambutan sekali setelah operator OPD login. Tutup otomatis, atau lewat tombol / Esc.
-export default function Sapaan({ nama, instansi, onSelesai }) {
+// Sambutan sekali setelah operator OPD atau admin login. Tutup otomatis, atau lewat tombol / Esc.
+export default function Sapaan({ nama, instansi, admin = false, onSelesai }) {
   const tombolRef = useRef(null);
-  const namaTampil = (nama || '').trim() || 'Operator OPD';
-  const tampilInstansi = instansi && !namaTampil.toLowerCase().includes(instansi.toLowerCase());
+  const namaTampil = (nama || '').trim() || (admin ? 'Admin' : 'Operator OPD');
+  const tampilInstansi = !admin && instansi && !namaTampil.toLowerCase().includes(instansi.toLowerCase());
   const huruf = Array.from('Halo!');
 
   const selesaiRef = useRef(onSelesai);
@@ -40,7 +40,9 @@ export default function Sapaan({ nama, instansi, onSelesai }) {
         </h2>
         <p className="sapa-nama">{namaTampil}</p>
         <p className="sapa-instansi">
-          {tampilInstansi ? `${instansi}. ` : ''}Selamat datang di SIMPONITAS. Dari sini instansi Anda mengirim data ke BPS Kabupaten Pasaman.
+          {admin
+            ? 'Selamat datang kembali di SIMPONITAS. Pantau pembinaan, data, dan reviu seluruh OPD dari sini.'
+            : `${tampilInstansi ? `${instansi}. ` : ''}Selamat datang di SIMPONITAS. Dari sini instansi Anda mengirim data ke BPS Kabupaten Pasaman.`}
         </p>
         <button ref={tombolRef} type="button" className="btn btn-primary sapa-tombol" onClick={onSelesai}>
           Mulai <ArrowRight size={16} aria-hidden="true" />

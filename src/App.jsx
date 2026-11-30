@@ -293,7 +293,7 @@ export default function App() {
     setActiveTab('home');
     tulisSesi('simponitas_user', JSON.stringify(userData));
     tulisSesi('simponitas_auth', 'true');
-    if (PERAN_OPERATOR_OPD.includes(effectiveRole?.id)) setSapa(true);
+    if (PERAN_OPERATOR_OPD.includes(effectiveRole?.id) || userData?.roleId === 'role-admin') setSapa(true);
   };
 
   const handleLogout = () => {
@@ -463,6 +463,7 @@ export default function App() {
           <Sapaan
             nama={currentUser?.nama}
             instansi={opdList.find((o) => o.id === currentUser?.opdId)?.nama || currentUser?.instansi}
+            admin={currentUser?.roleId === 'role-admin'}
             onSelesai={() => setSapa(false)}
           />
         )}
