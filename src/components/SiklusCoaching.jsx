@@ -24,12 +24,13 @@ export default function SiklusCoaching() {
       <ol className="skc-alur">
         {LANGKAH.map(({ nama, ikon: Ikon, reviu }, i) => (
           <li key={nama} className={`skc-langkah${reviu ? ' skc-reviu' : ''}`}>
-            <span className="skc-ikon" aria-hidden="true"><Ikon size={22} strokeWidth={2.2} /></span>
+            <span className="skc-ikon" aria-hidden="true"><Ikon size={20} strokeWidth={2.2} /></span>
             <span className="skc-nama"><span className="skc-no">{i + 1}.</span> {nama}</span>
           </li>
         ))}
       </ol>
-      <p className="skc-ket"><span className="skc-tanda" aria-hidden="true" /> Tahap 4 sampai 7 dicatat di halaman ini.</p>
+      <div className="skc-pita" aria-hidden="true"><span>Dicatat di halaman ini</span></div>
+      <p className="skc-ket">Tahap 4 sampai 7 dicatat di halaman ini.</p>
     </section>
   );
 }
