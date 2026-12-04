@@ -17,6 +17,8 @@ import Pesan from './components/Pesan';
 import Sapaan from './components/Sapaan';
 import GantiSandi from './components/GantiSandi';
 import { adaSesiAuth, keluar } from './services/authService';
+import { aturModeLihat, PERAN_PRATINJAU, PESAN_LIHAT } from './utils/modeLihat';
+import { beriPesan } from './utils/pesan';
 
 const PERAN_OPERATOR_OPD = ['role-produsen-opd', 'role-walidata-opd'];
 const PERAN_BPS = ['role-admin', 'role-ketua-tim'];
@@ -285,7 +287,9 @@ export default function App() {
 
   const handleLogin = (userData, targetRole) => {
     setCurrentUser(userData);
-    const effectiveRole = targetRole ||
+    // Akun pratinjau melihat tampilan admin; semua penyimpanan diblokir oleh modeLihat.
+    const peranAdmin = roleData.roles.find(r => r.id === 'role-admin');
+    const effectiveRole = (userData?.roleId === PERAN_PRATINJAU && peranAdmin) || targetRole ||
       roleData.roles.find(r => r.id === userData?.roleId || r.id === userData?.role?.id) ||
       roleData.roles[0];
     setCurrentRole(effectiveRole);
@@ -318,6 +322,30 @@ export default function App() {
     localStorage.removeItem('simponitas_user');
   }, []);
 
+  const pratinjau = isAuthenticated && currentUser?.roleId === PERAN_PRATINJAU;
+  // Dipasang saat render, sebelum efek halaman berjalan, supaya tidak ada simpanan yang lolos.
+  aturModeLihat(pratinjau);
+
+  // Form dan dialog konfirmasi (hapus, ubah status) ditahan sebelum sampai ke halaman.
+  useEffect(() => {
+    if (!pratinjau) return undefined;
+    const tahanKirim = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      beriPesan(PESAN_LIHAT, 'galat');
+    };
+    const asliConfirm = window.confirm;
+    const asliPrompt = window.prompt;
+    window.confirm = () => { beriPesan(PESAN_LIHAT, 'galat'); return false; };
+    window.prompt = () => { beriPesan(PESAN_LIHAT, 'galat'); return null; };
+    document.addEventListener('submit', tahanKirim, true);
+    return () => {
+      document.removeEventListener('submit', tahanKirim, true);
+      window.confirm = asliConfirm;
+      window.prompt = asliPrompt;
+    };
+  }, [pratinjau]);
+
   const currentPermissions = currentRole?.permissions || {};
 
   if (!isAuthenticated) {
@@ -332,7 +360,8 @@ export default function App() {
   }
 
   // Ganti peran dan Manajemen Role hanya untuk akun BPS yang login, bukan berdasarkan izin peran yang sedang dipilih.
-  const akunBps = PERAN_BPS.includes(currentUser?.roleId || currentUser?.role?.id);
+  const akunBps = PERAN_BPS.includes(currentUser?.roleId || currentUser?.role?.id) || pratinjau;
+  const peranTerpilih = roleData.roles.filter((r) => r.id !== PERAN_PRATINJAU);
 
   return (
     <div className={`app-container ${isSidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
@@ -357,15 +386,20 @@ export default function App() {
           setTheme={setTheme}
           currentRole={currentRole}
           setRole={handleSetRole}
-          roles={roleData.roles}
+          roles={peranTerpilih}
           onMenuToggle={handleToggleSidebar}
           currentUser={currentUser}
           onLogout={handleLogout}
-          onGantiSandi={currentUser?.id ? () => setGantiSandiBuka(true) : null}
+          onGantiSandi={currentUser?.id && !pratinjau ? () => setGantiSandiBuka(true) : null}
           akunBps={akunBps}
         />
 
         <main className="page-wrapper">
+          {pratinjau && (
+            <p className="mode-lihat-pita" role="status">
+              <strong>Mode pratinjau.</strong> Anda melihat tampilan admin. Semua tombol simpan, ubah, dan hapus tidak akan mengubah data.
+            </p>
+          )}
           {activeTab === 'home' && (
             <HomeInfo onNavigate={handleNav} />
           )}

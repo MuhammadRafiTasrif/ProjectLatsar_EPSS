@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabaseClient';
+import { modeLihat, PESAN_LIHAT } from '../utils/modeLihat';
 
 async function token() {
   const { data } = await supabase.auth.getSession();
@@ -8,6 +9,7 @@ async function token() {
 }
 
 async function panggil(aksi, { params = {}, body } = {}) {
+  if (body && modeLihat()) throw new Error(PESAN_LIHAT);
   const q = new URLSearchParams({ aksi, ...params });
   const res = await fetch(`/api/reviu?${q}`, {
     method: body ? 'POST' : 'GET',

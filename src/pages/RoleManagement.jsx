@@ -395,7 +395,7 @@ export default function RoleManagement({
 
   const handleDeleteRole = (roleObj) => {
     // Protect system default roles
-    const systemRoleIds = ['role-admin', 'role-ketua-tim', 'role-walidata-opd', 'role-produsen-opd', 'role-publik'];
+    const systemRoleIds = ['role-admin', 'role-ketua-tim', 'role-walidata-opd', 'role-produsen-opd', 'role-publik', 'role-pratinjau'];
     if (systemRoleIds.includes(roleObj.id)) {
       beriPesan(`Role bawaan sistem "${roleObj.name}" terlindungi dan tidak dapat dihapus.`, 'galat');
       return;
@@ -606,7 +606,7 @@ export default function RoleManagement({
 
               {rolesDraft.map(r => {
                 const isSelected = r.id === activeRoleId;
-                const systemRoleIds = ['role-admin', 'role-ketua-tim', 'role-walidata-opd', 'role-produsen-opd', 'role-publik'];
+                const systemRoleIds = ['role-admin', 'role-ketua-tim', 'role-walidata-opd', 'role-produsen-opd', 'role-publik', 'role-pratinjau'];
                 const isSystemRole = systemRoleIds.includes(r.id);
                 const hasPending = hasPendingChanges(r.id);
 

@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabaseClient';
+import { modeLihat, PESAN_LIHAT } from '../utils/modeLihat';
 
 const ENDPOINT = '/api/aliran-opd';
 let headerPengguna = '';
@@ -27,6 +28,7 @@ const urlAksi = (aksi, params = {}) => {
 };
 
 async function panggil(aksi, { params, body } = {}) {
+  if (body && modeLihat()) throw new GalatPermintaan(403, PESAN_LIHAT);
   const res = await fetch(urlAksi(aksi, params), {
     method: body ? 'POST' : 'GET',
     headers: {

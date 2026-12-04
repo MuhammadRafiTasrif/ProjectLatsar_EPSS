@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
+import { tolakJikaLihat } from '../utils/modeLihat';
 
 /**
  * Service terpadu untuk sinkronisasi data ke Supabase Cloud Database (Project ID: kbczdbqxsqksznjdhuup)
@@ -30,6 +31,7 @@ export async function fetchOpdFromSupabase() {
 
 export async function upsertOpdToSupabase(opd) {
   if (!isSupabaseConfigured) return;
+  if (tolakJikaLihat()) return;
   try {
     const payload = {
       id: opd.id,
@@ -85,6 +87,7 @@ export async function fetchPembinaanFromSupabase() {
 
 export async function upsertPembinaanToSupabase(p) {
   if (!isSupabaseConfigured) return;
+  if (tolakJikaLihat()) return;
   try {
     const payload = {
       id: p.id,
@@ -154,6 +157,7 @@ export async function fetchKomprominFromSupabase() {
 
 export async function upsertKomprominToSupabase(k) {
   if (!isSupabaseConfigured) return { success: false, error: 'Supabase tidak terkonfigurasi' };
+  if (tolakJikaLihat()) return { success: false, error: 'Akun pratinjau hanya bisa melihat.' };
   try {
     const payload = {
       id: k.id,
@@ -182,6 +186,7 @@ export async function upsertKomprominToSupabase(k) {
 
 export async function deleteKomprominFromSupabase(id) {
   if (!isSupabaseConfigured) return { success: false, error: 'Supabase tidak terkonfigurasi' };
+  if (tolakJikaLihat()) return { success: false, error: 'Akun pratinjau hanya bisa melihat.' };
   try {
     const { error } = await supabase.from('kompromin').delete().eq('id', id);
     if (error) {
@@ -225,6 +230,7 @@ export async function fetchAliranDataFromSupabase() {
 
 export async function upsertAliranDataToSupabase(a) {
   if (!isSupabaseConfigured) return;
+  if (tolakJikaLihat()) return;
   try {
     const payload = {
       id: a.id,
@@ -272,6 +278,7 @@ export async function fetchKnowledgeBaseFromSupabase() {
 
 export async function upsertKnowledgeBaseToSupabase(kb) {
   if (!isSupabaseConfigured) return;
+  if (tolakJikaLihat()) return;
   try {
     const payload = {
       id: kb.id,
@@ -316,6 +323,7 @@ export async function fetchGalleryFromSupabase() {
 
 export async function upsertGalleryToSupabase(gal) {
   if (!isSupabaseConfigured) return;
+  if (tolakJikaLihat()) return;
   try {
     const payload = {
       id: gal.id,
@@ -336,6 +344,7 @@ export async function upsertGalleryToSupabase(gal) {
 
 export async function deleteGalleryFromSupabase(id) {
   if (!isSupabaseConfigured) return;
+  if (tolakJikaLihat()) return;
   try {
     await supabase.from('gallery').delete().eq('id', id);
   } catch (err) {
@@ -378,6 +387,7 @@ export async function fetchRolesFromSupabase() {
 
 export async function upsertRoleToSupabase(role) {
   if (!isSupabaseConfigured) return;
+  if (tolakJikaLihat()) return;
   try {
     await supabase.from('roles').upsert({
       id: role.id,
@@ -418,6 +428,7 @@ export async function fetchUsersFromSupabase() {
 
 export async function upsertUserToSupabase(u) {
   if (!isSupabaseConfigured) return;
+  if (tolakJikaLihat()) return;
   try {
     await supabase.from('users').upsert({
       id: u.id,
@@ -438,6 +449,7 @@ export async function upsertUserToSupabase(u) {
 // ── DELETE HELPERS ──
 export async function deleteOpdFromSupabase(id) {
   if (!isSupabaseConfigured) return;
+  if (tolakJikaLihat()) return;
   try {
     await supabase.from('opd').delete().eq('id', id);
   } catch (err) {
@@ -447,6 +459,7 @@ export async function deleteOpdFromSupabase(id) {
 
 export async function deletePembinaanFromSupabase(id) {
   if (!isSupabaseConfigured) return;
+  if (tolakJikaLihat()) return;
   try {
     await supabase.from('pembinaan').delete().eq('id', id);
   } catch (err) {
@@ -456,6 +469,7 @@ export async function deletePembinaanFromSupabase(id) {
 
 export async function deleteAliranDataFromSupabase(id) {
   if (!isSupabaseConfigured) return;
+  if (tolakJikaLihat()) return;
   try {
     await supabase.from('aliran_data').delete().eq('id', id);
   } catch (err) {
@@ -465,6 +479,7 @@ export async function deleteAliranDataFromSupabase(id) {
 
 export async function deleteKnowledgeBaseFromSupabase(id) {
   if (!isSupabaseConfigured) return;
+  if (tolakJikaLihat()) return;
   try {
     await supabase.from('knowledge_base').delete().eq('id', id);
   } catch (err) {
@@ -474,6 +489,7 @@ export async function deleteKnowledgeBaseFromSupabase(id) {
 
 export async function deleteUserFromSupabase(id) {
   if (!isSupabaseConfigured) return;
+  if (tolakJikaLihat()) return;
   try {
     await supabase.from('users').delete().eq('id', id);
   } catch (err) {
@@ -483,6 +499,7 @@ export async function deleteUserFromSupabase(id) {
 
 export async function deleteRoleFromSupabase(id) {
   if (!isSupabaseConfigured) return;
+  if (tolakJikaLihat()) return;
   try {
     await supabase.from('roles').delete().eq('id', id);
   } catch (err) {

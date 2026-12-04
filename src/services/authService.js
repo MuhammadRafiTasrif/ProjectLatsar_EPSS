@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
+import { modeLihat, PESAN_LIHAT } from '../utils/modeLihat';
 
 // Setiap baris tabel users punya akun Supabase Auth dengan email buatan dari id-nya.
 // Pengguna tetap login memakai username/NIP; email ini tidak pernah ditampilkan.
@@ -59,6 +60,7 @@ export async function adaSesiAuth() {
 
 // Sandi lama diperiksa ulang supaya orang lain yang memakai komputer yang sama tidak bisa menggantinya.
 export async function gantiSandi(userId, sandiLama, sandiBaru) {
+  if (modeLihat()) throw new Error(PESAN_LIHAT);
   const cek = await supabase.auth.signInWithPassword({ email: emailAkun(userId), password: sandiLama });
   if (cek.error) throw new Error('Kata sandi lama salah.');
   const { error } = await supabase.auth.updateUser({ password: sandiBaru });
@@ -71,6 +73,7 @@ export async function gantiSandi(userId, sandiLama, sandiBaru) {
 
 // Dipakai admin di Manajemen Pengguna untuk membuat atau mengganti sandi akun lain.
 export async function aturSandiPengguna(userId, sandi) {
+  if (modeLihat()) throw new Error(PESAN_LIHAT);
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   if (!token) throw new Error('Sesi login habis. Silakan login ulang.');

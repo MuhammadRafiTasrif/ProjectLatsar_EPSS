@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabaseClient';
+import { modeLihat, PESAN_LIHAT } from '../utils/modeLihat';
 
 // Token opsional: tamu tetap bisa membaca daftar feedback.
 async function token() {
@@ -7,6 +8,7 @@ async function token() {
 }
 
 async function panggil(aksi, body) {
+  if (body && modeLihat()) throw new Error(PESAN_LIHAT);
   const t = await token();
   if (body && !t) throw new Error('Sesi login habis. Silakan login ulang.');
   const res = await fetch(`/api/feedback?aksi=${aksi}`, {
