@@ -11,9 +11,17 @@ import {
   Mail,
   User,
   Phone,
-  ShieldCheck
+  ShieldCheck,
+  ArrowLeftRight
 } from 'lucide-react';
 import { upsertOpdToSupabase, deleteOpdFromSupabase } from '../services/supabaseService';
+import { tolakJikaLihat } from '../utils/modeLihat';
+
+const JENIS = {
+  opd: { label: 'OPD', judul: 'Organisasi Perangkat Daerah', ket: 'Perangkat daerah di lingkungan Pemerintah Kabupaten Pasaman.' },
+  stakeholder: { label: 'Stakeholder', judul: 'Stakeholder', ket: 'Instansi di luar perangkat daerah, seperti instansi vertikal, BPJS, rumah sakit, dan BUMN/BUMD.' }
+};
+const jenisDari = (o) => (o?.jenis === 'stakeholder' ? 'stakeholder' : 'opd');
 
 export default function MasterOpd({
   opdList = [],
@@ -27,6 +35,11 @@ export default function MasterOpd({
     Boolean(currentPermissions?.manageRoles);
 
   const [searchTerm, setSearchTerm] = useState('');
+  const [tabJenis, setTabJenis] = useState('opd');
+  const jumlah = {
+    opd: opdList.filter((o) => jenisDari(o) === 'opd').length,
+    stakeholder: opdList.filter((o) => jenisDari(o) === 'stakeholder').length
+  };
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
@@ -43,6 +56,7 @@ export default function MasterOpd({
   });
 
   const filteredList = opdList.filter((item) => {
+    if (jenisDari(item) !== tabJenis) return false;
     const q = searchTerm.toLowerCase();
     return (
       (item.nama || '').toLowerCase().includes(q) ||
@@ -58,9 +72,25 @@ export default function MasterOpd({
       kode: '',
       penanggungJawab: '',
       kontak: '',
-      email: ''
+      email: '',
+      jenis: tabJenis
     });
     setIsCreateModalOpen(true);
+  };
+
+  // Pindah kelompok OPD <-> stakeholder. Tampilan dikembalikan bila gagal tersimpan.
+  const handlePindahJenis = async (opd) => {
+    if (tolakJikaLihat()) return;
+    const tujuan = jenisDari(opd) === 'opd' ? 'stakeholder' : 'opd';
+    const baru = { ...opd, jenis: tujuan };
+    setOpdList((prev) => prev.map((item) => (item.id === opd.id ? baru : item)));
+    const ok = await upsertOpdToSupabase(baru);
+    if (ok === false) {
+      setOpdList((prev) => prev.map((item) => (item.id === opd.id ? opd : item)));
+      beriPesan('Gagal memindahkan. Pastikan SQL 20261206_opd_jenis.sql sudah dijalankan di Supabase.', 'galat');
+      return;
+    }
+    beriPesan(`${opd.nama} dipindah ke ${JENIS[tujuan].label}.`);
   };
 
   const handleOpenEditModal = (opd) => {
@@ -70,7 +100,8 @@ export default function MasterOpd({
       kode: opd.kode || '',
       penanggungJawab: opd.penanggungJawab || '',
       kontak: opd.kontak || '',
-      email: opd.email || ''
+      email: opd.email || '',
+      jenis: jenisDari(opd)
     });
     setIsEditModalOpen(true);
   };
@@ -95,7 +126,8 @@ export default function MasterOpd({
     setOpdList((prev) => [newOpd, ...prev]);
     upsertOpdToSupabase(newOpd);
     setIsCreateModalOpen(false);
-    beriPesan(`Instansi OPD "${newOpd.nama}" berhasil ditambahkan.`);
+    setTabJenis(jenisDari(newOpd));
+    beriPesan(`"${newOpd.nama}" ditambahkan ke daftar ${JENIS[jenisDari(newOpd)].label}.`);
   };
 
   const handleSaveEdit = (e) => {
@@ -129,7 +161,7 @@ export default function MasterOpd({
         <div className="page-header-title">
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
             <span className="badge badge-primary" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              <Building2 size={12} /> Master OPD Kabupaten Pasaman
+              <Building2 size={12} /> Daftar Instansi Kabupaten Pasaman
             </span>
             {isBpsAdmin && (
               <span className="badge badge-success" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
@@ -138,10 +170,10 @@ export default function MasterOpd({
             )}
           </div>
           <h2>
-            Kelola Master Organisasi Perangkat Daerah (OPD)
+            Daftar Instansi: OPD dan Stakeholder
           </h2>
           <p>
-            Daftar master instansi OPD terdaftar di Kabupaten Pasaman yang bekerja sama dengan BPS dalam penyelenggaraan statistik sektoral.
+            Instansi di Kabupaten Pasaman yang bekerja sama dengan BPS dalam penyelenggaraan statistik sektoral.
           </p>
         </div>
 
@@ -149,7 +181,7 @@ export default function MasterOpd({
           {isBpsAdmin && (
             <button onClick={handleOpenCreateModal} className="btn btn-primary" style={{ padding: '8px 16px', fontSize: '0.85rem' }}>
               <Plus size={16} />
-              <span> Tambah OPD Baru</span>
+              <span> Tambah Instansi</span>
             </button>
           )}
         </div>
@@ -157,17 +189,29 @@ export default function MasterOpd({
 
       {/* Main Table Section */}
       <section className="glass-card" style={{ padding: '1.25rem' }}>
+        <div className="mop-tab-baris">
+          <div className="segmented-tabs mop-tab" role="tablist" aria-label="Kelompok instansi">
+            {Object.entries(JENIS).map(([id, j]) => (
+              <button key={id} type="button" role="tab" aria-selected={tabJenis === id}
+                className={`segmented-tab-btn ${tabJenis === id ? 'active' : ''}`} onClick={() => setTabJenis(id)}>
+                {j.label} <span className="mop-jumlah">{jumlah[id]}</span>
+              </button>
+            ))}
+          </div>
+          <p className="mop-ket">{JENIS[tabJenis].ket}</p>
+        </div>
+
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '10px' }}>
           <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-main)' }}>
-            Total Terdaftar: <strong style={{ color: 'var(--primary-hover)' }}>{opdList.length} OPD</strong>
+            {JENIS[tabJenis].judul}: <strong style={{ color: 'var(--primary-hover)' }}>{jumlah[tabJenis]} instansi</strong>
           </div>
 
-          <div style={{ position: 'relative', width: '280px' }}>
+          <div className="mop-cari" style={{ position: 'relative', width: '280px', maxWidth: '100%' }}>
             <Search size={14} color="var(--text-muted)" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
             <input
               type="text"
               className="form-input"
-              placeholder="Cari OPD, Kode, PIC, atau Email..."
+              placeholder="Cari nama, kode, PIC, atau email"
               style={{ paddingLeft: '34px', fontSize: '0.82rem', padding: '7px 12px 7px 34px' }}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -180,7 +224,7 @@ export default function MasterOpd({
             <thead>
               <tr>
                 <th style={{ width: '50px', textAlign: 'center' }}>No</th>
-                <th style={{ width: '42%' }}>Nama OPD</th>
+                <th style={{ width: '42%' }}>Nama Instansi</th>
                 <th style={{ width: '23%' }}>Penanggung Jawab (PIC)</th>
                 <th style={{ width: '20%' }}>Email Resmi</th>
                 <th style={{ width: '15%', textAlign: 'center' }}>Aksi</th>
@@ -190,7 +234,9 @@ export default function MasterOpd({
               {filteredList.length === 0 ? (
                 <tr>
                   <td colSpan={5} style={{ textAlign: 'center', padding: '2.5rem', color: 'var(--text-muted)' }}>
-                    Tidak ditemukan data Master OPD yang cocok dengan kata kunci "{searchTerm}".
+                    {searchTerm
+                      ? `Tidak ada ${JENIS[tabJenis].label} yang cocok dengan "${searchTerm}".`
+                      : `Belum ada instansi di kelompok ${JENIS[tabJenis].label}.`}
                   </td>
                 </tr>
               ) : (
@@ -230,6 +276,16 @@ export default function MasterOpd({
                             </button>
 
                             <button
+                              onClick={() => handlePindahJenis(opd)}
+                              className="btn btn-secondary"
+                              style={{ padding: '4px 8px', fontSize: '0.75rem', whiteSpace: 'nowrap' }}
+                              title={`Pindahkan ke ${tabJenis === 'opd' ? 'Stakeholder' : 'OPD'}`}
+                            >
+                              <ArrowLeftRight size={12} />
+                              <span>Ke {tabJenis === 'opd' ? 'Stakeholder' : 'OPD'}</span>
+                            </button>
+
+                            <button
                               onClick={() => handleDeleteOpd(opd)}
                               className="btn btn-secondary"
                               style={{ padding: '4px 8px', fontSize: '0.75rem', color: '#ef4444' }}
@@ -251,11 +307,11 @@ export default function MasterOpd({
       </section>
 
       {/* Modal Detail Master OPD */}
-      <Modal isOpen={isDetailModalOpen} onClose={() => setIsDetailModalOpen(false)} title="Detail Data Master OPD">
+      <Modal isOpen={isDetailModalOpen} onClose={() => setIsDetailModalOpen(false)} title="Detail Instansi">
         {detailOpd && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div style={{ background: 'var(--primary-light)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--primary-border)' }}>
-              <span className="badge badge-info" style={{ marginBottom: '6px', display: 'inline-block' }}>Kode: {detailOpd.kode}</span>
+              <span className="badge badge-info" style={{ marginBottom: '6px', display: 'inline-block' }}>Kode: {detailOpd.kode} · {JENIS[jenisDari(detailOpd)].label}</span>
               <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-main)' }}>{detailOpd.nama}</h3>
             </div>
 
@@ -292,11 +348,11 @@ export default function MasterOpd({
       </Modal>
 
       {/* Modal Tambah Master OPD Baru */}
-      <Modal isOpen={isCreateModalOpen} onClose={() => setIsCreateModalOpen(false)} title="Tambah Instansi OPD Baru">
+      <Modal isOpen={isCreateModalOpen} onClose={() => setIsCreateModalOpen(false)} title="Tambah Instansi">
         <form onSubmit={handleSaveCreate}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div>
-              <label className="form-label">Nama Lengkap Instansi OPD *</label>
+              <label className="form-label">Nama Lengkap Instansi *</label>
               <input
                 type="text"
                 className="form-input"
@@ -308,7 +364,7 @@ export default function MasterOpd({
             </div>
 
             <div>
-              <label className="form-label">Kode Singkatan OPD *</label>
+              <label className="form-label">Kode Singkatan *</label>
               <input
                 type="text"
                 className="form-input"
@@ -318,6 +374,17 @@ export default function MasterOpd({
                 onChange={(e) => setFormData({ ...formData, kode: e.target.value.toUpperCase() })}
               />
             </div>
+
+            <fieldset className="mop-jenis-pilih">
+              <legend className="form-label">Kelompok instansi *</legend>
+              {Object.entries(JENIS).map(([id, j]) => (
+                <label key={id} className={`mop-jenis-opsi${formData.jenis === id ? ' aktif' : ''}`}>
+                  <input type="radio" name="mop-jenis" value={id} checked={formData.jenis === id}
+                    onChange={() => setFormData({ ...formData, jenis: id })} />
+                  <span><strong>{j.label}</strong><small>{j.ket}</small></span>
+                </label>
+              ))}
+            </fieldset>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
               <div>
@@ -344,7 +411,7 @@ export default function MasterOpd({
             </div>
 
             <div>
-              <label className="form-label">Email Resmi OPD</label>
+              <label className="form-label">Email Resmi Instansi</label>
               <input
                 type="email"
                 className="form-input"
@@ -359,7 +426,7 @@ export default function MasterOpd({
                 Batal
               </button>
               <button type="submit" className="btn btn-primary">
-                Simpan Master OPD
+                Simpan Instansi
               </button>
             </div>
           </div>
@@ -367,11 +434,11 @@ export default function MasterOpd({
       </Modal>
 
       {/* Modal Edit Master OPD */}
-      <Modal isOpen={isEditModalOpen} onClose={() => setIsEditModalOpen(false)} title={`Edit Master OPD - ${editingOpd?.kode}`}>
+      <Modal isOpen={isEditModalOpen} onClose={() => setIsEditModalOpen(false)} title={`Edit Instansi - ${editingOpd?.kode}`}>
         <form onSubmit={handleSaveEdit}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div>
-              <label className="form-label">Nama Lengkap Instansi OPD *</label>
+              <label className="form-label">Nama Lengkap Instansi *</label>
               <input
                 type="text"
                 className="form-input"
@@ -382,7 +449,7 @@ export default function MasterOpd({
             </div>
 
             <div>
-              <label className="form-label">Kode Singkatan OPD *</label>
+              <label className="form-label">Kode Singkatan *</label>
               <input
                 type="text"
                 className="form-input"
@@ -391,6 +458,17 @@ export default function MasterOpd({
                 onChange={(e) => setFormData({ ...formData, kode: e.target.value.toUpperCase() })}
               />
             </div>
+
+            <fieldset className="mop-jenis-pilih">
+              <legend className="form-label">Kelompok instansi *</legend>
+              {Object.entries(JENIS).map(([id, j]) => (
+                <label key={id} className={`mop-jenis-opsi${formData.jenis === id ? ' aktif' : ''}`}>
+                  <input type="radio" name="mop-jenis" value={id} checked={formData.jenis === id}
+                    onChange={() => setFormData({ ...formData, jenis: id })} />
+                  <span><strong>{j.label}</strong><small>{j.ket}</small></span>
+                </label>
+              ))}
+            </fieldset>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
               <div>
@@ -415,7 +493,7 @@ export default function MasterOpd({
             </div>
 
             <div>
-              <label className="form-label">Email Resmi OPD</label>
+              <label className="form-label">Email Resmi Instansi</label>
               <input
                 type="email"
                 className="form-input"

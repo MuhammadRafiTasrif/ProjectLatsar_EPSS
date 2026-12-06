@@ -40,7 +40,7 @@ export default function Sidebar({
   const menuItems = [
     { id: 'home', label: 'Beranda SIMPONITAS', icon: Home },
     { id: 'dashboard', label: 'Dashboard Utama', icon: LayoutDashboard },
-    { id: 'masterOpd', label: 'Daftar OPD', icon: Building, induk: 'dashboard' },
+    { id: 'masterOpd', label: 'Daftar Instansi', icon: Building, induk: 'dashboard' },
     { id: 'permohonan', label: 'Layanan Pembinaan', icon: FilePlus, perm: 'submitPembinaan' },
     { id: 'riwayat', label: 'Riwayat Pembinaan', icon: History, requireInternal: true, induk: 'permohonan' },
     { id: 'reviu', label: 'Reviu Pembinaan', icon: ClipboardCheck, requireInternal: true, induk: 'permohonan' },

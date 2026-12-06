@@ -21,7 +21,8 @@ export async function fetchOpdFromSupabase() {
       penanggungJawab: o.penanggung_jawab || '',
       kontak: o.kontak || '',
       email: o.email || '',
-      status: o.status || 'Aktif'
+      status: o.status || 'Aktif',
+      jenis: o.jenis === 'stakeholder' ? 'stakeholder' : 'opd'
     }));
   } catch (err) {
     console.warn('Supabase fetch opd:', err);
@@ -40,11 +41,15 @@ export async function upsertOpdToSupabase(opd) {
       penanggung_jawab: opd.penanggungJawab || opd.penanggung_jawab || '',
       kontak: opd.kontak || '',
       email: opd.email || '',
-      status: opd.status || 'Aktif'
+      status: opd.status || 'Aktif',
+      jenis: opd.jenis === 'stakeholder' ? 'stakeholder' : 'opd'
     };
-    await supabase.from('opd').upsert(payload);
+    const { error } = await supabase.from('opd').upsert(payload);
+    if (error) throw error;
+    return true;
   } catch (err) {
     console.warn('Supabase upsert opd:', err);
+    return false;
   }
 }
 

@@ -131,6 +131,17 @@ export default function Dashboard({
   const totalMasterOpd = opdList.length;
   const totalKomprominCount = komprominList.length;
 
+  // Instansi yang sudah menerbitkan minimal satu Kompromin (tahap publikasi terverifikasi), dipisah OPD dan stakeholder.
+  const jenisInstansi = new Map(opdList.map((o) => [o.id, o.jenis === 'stakeholder' ? 'stakeholder' : 'opd']));
+  const jumlahOpdInti = opdList.filter((o) => o.jenis !== 'stakeholder').length;
+  const jumlahStakeholder = totalMasterOpd - jumlahOpdInti;
+  const instansiTerbit = new Set(
+    komprominList.filter((k) => k.publikasiData === 'Telah Terverifikasi' && jenisInstansi.has(k.opdId)).map((k) => k.opdId)
+  );
+  const opdTerbit = [...instansiTerbit].filter((id) => jenisInstansi.get(id) === 'opd').length;
+  const stakeholderTerbit = instansiTerbit.size - opdTerbit;
+  const persenOpdTerbit = jumlahOpdInti ? Math.round((opdTerbit / jumlahOpdInti) * 100) : 0;
+
   const komprominPerencanaanCount = komprominList.filter(
     k => k.perencanaanData === 'Proses' || k.perencanaanData === 'Belum'
   ).length;
@@ -368,12 +379,12 @@ export default function Dashboard({
         </div>
       </div>
 
-      {/* Top Summary Metrics: Total Master OPD & Total Kompromin */}
+      {/* Ringkasan atas: instansi, Kompromin, dan OPD yang sudah menerbitkan */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem' }}>
         <StatCard
-          title="Total Master OPD"
+          title="Total Instansi"
           value={totalMasterOpd}
-          subtext="OPD Terdaftar"
+          subtext={`${jumlahOpdInti} OPD · ${jumlahStakeholder} stakeholder`}
           icon={Building2}
           color="#2563eb"
           onClick={() => onNavigate && onNavigate('masterOpd')}
@@ -384,6 +395,14 @@ export default function Dashboard({
           subtext="Seluruh OPD"
           icon={FileText}
           color="#8b5cf6"
+          onClick={() => onNavigate && onNavigate('kompromin')}
+        />
+        <StatCard
+          title="OPD Sudah Menerbitkan"
+          value={opdTerbit}
+          subtext={`dari ${jumlahOpdInti} OPD (${persenOpdTerbit}%)${stakeholderTerbit ? ` · ${stakeholderTerbit} stakeholder` : ''}`}
+          icon={CheckCircle2}
+          color="#10b981"
           onClick={() => onNavigate && onNavigate('kompromin')}
         />
       </div>
