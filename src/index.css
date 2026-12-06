@@ -5957,3 +5957,44 @@ input:checked + .slider:before {
   .mop-jenis-pilih { grid-template-columns: 1fr; }
   .mop-cari { width: 100% !important; }
 }
+
+/* Grafik batang dashboard (satu seri) */
+.gbt-baris { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 1rem; }
+.gbt { --gbt-warna: var(--primary); border: 1px solid var(--border-color); border-radius: var(--radius-lg); background: var(--bg-card); padding: 1rem 1.1rem; min-width: 0; }
+.gbt-kepala { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 1rem; }
+.gbt-kepala h3 { margin: 0; font-size: 0.92rem; font-weight: 800; color: var(--text-main); }
+.gbt-kepala p { margin: 2px 0 0; font-size: 0.76rem; color: var(--text-muted); }
+.gbt-alih { flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-card); font: inherit; font-size: 0.74rem; font-weight: 700; color: var(--text-secondary); cursor: pointer; }
+.gbt-alih:hover { background: var(--bg-surface); }
+.gbt-alih:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.gbt-plot { display: grid; grid-template-columns: 26px minmax(0, 1fr); grid-template-rows: 170px auto; column-gap: 8px; }
+.gbt-sumbu { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; font-size: 0.68rem; color: var(--text-muted); font-variant-numeric: tabular-nums; transform: translateY(-0.4em); height: calc(100% + 0.8em); margin-bottom: -0.8em; }
+.gbt-area { position: relative; border-bottom: 1px solid var(--text-muted); }
+.gbt-garis { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed var(--border-color); }
+.gbt-garis:first-child { display: none; }
+.gbt-batang-daftar { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; display: flex; align-items: stretch; gap: 2px; }
+.gbt-kolom { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: flex-end; justify-content: center; outline: none; cursor: default; }
+.gbt-kolom.aktif { background: color-mix(in srgb, var(--gbt-warna) 7%, transparent); border-radius: 4px 4px 0 0; }
+.gbt-kolom:focus-visible { box-shadow: inset 0 0 0 2px var(--primary); border-radius: 4px 4px 0 0; }
+.gbt-batang { display: block; width: 62%; max-width: 34px; min-height: 3px; border-radius: 4px 4px 0 0; background: var(--gbt-warna); }
+.gbt-tip { position: absolute; left: 50%; transform: translate(-50%, -8px); z-index: 2; display: flex; flex-direction: column; gap: 1px; padding: 6px 9px; border-radius: var(--radius-sm); background: var(--text-main); color: var(--bg-card); font-size: 0.72rem; white-space: nowrap; pointer-events: none; box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18); }
+.gbt-tip strong { font-size: 0.8rem; }
+.gbt-kolom:first-child .gbt-tip { left: 0; transform: translate(0, -8px); }
+.gbt-kolom:last-child .gbt-tip { left: auto; right: 0; transform: translate(0, -8px); }
+.gbt-label { grid-column: 2; display: flex; gap: 2px; padding-top: 6px; }
+.gbt-label span { flex: 1 1 0; min-width: 0; text-align: center; font-size: 0.68rem; color: var(--text-muted); overflow: hidden; text-overflow: clip; white-space: nowrap; }
+.gbt-kosong { margin: 0; padding: 3rem 0; text-align: center; font-size: 0.82rem; color: var(--text-muted); }
+.gbt-tabel { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+.gbt-tabel th { text-align: left; padding: 6px 8px; font-size: 0.72rem; font-weight: 800; color: var(--text-muted); border-bottom: 1px solid var(--border-color); }
+.gbt-tabel td { padding: 5px 8px; color: var(--text-secondary); border-bottom: 1px solid var(--border-color); font-variant-numeric: tabular-nums; }
+.gbt-tabel th:last-child, .gbt-tabel td:last-child { text-align: right; }
+@media (max-width: 480px) {
+  .gbt-plot { grid-template-rows: 150px auto; }
+  .gbt-label span { font-size: 0.6rem; }
+}
+
+/* Kartu dashboard: jumlah OPD dan stakeholder berdampingan */
+.dsb-instansi { display: inline-flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.dsb-instansi > span:not(.dsb-instansi-pisah) { display: inline-flex; align-items: baseline; gap: 5px; }
+.dsb-instansi small { font-size: 0.8rem; font-weight: 700; letter-spacing: 0; color: var(--text-secondary); }
+.dsb-instansi-pisah { align-self: stretch; width: 1px; margin: 4px 0; background: var(--border-color); }

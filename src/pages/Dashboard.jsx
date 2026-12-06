@@ -3,6 +3,8 @@ import Modal from '../components/Modal';
 import { beriPesan } from '../utils/pesan';
 import StatCard from '../components/StatCard';
 import KeteranganTahapan from '../components/KeteranganTahapan';
+import GrafikBatang from '../components/GrafikBatang';
+import { tanggalKegiatan } from '../utils/statusPembinaan';
 import { upsertKomprominToSupabase } from '../services/supabaseService';
 import {
   Building2,
@@ -141,6 +143,33 @@ export default function Dashboard({
   const opdTerbit = [...instansiTerbit].filter((id) => jenisInstansi.get(id) === 'opd').length;
   const stakeholderTerbit = instansiTerbit.size - opdTerbit;
   const persenOpdTerbit = jumlahOpdInti ? Math.round((opdTerbit / jumlahOpdInti) * 100) : 0;
+
+  // Grafik: pembinaan per bulan (12 bulan terakhir) dan Kompromin terbit per tahun.
+  const grafikPembinaan = (() => {
+    const kini = new Date();
+    const bulan = Array.from({ length: 12 }, (_, i) => new Date(kini.getFullYear(), kini.getMonth() - 11 + i, 1));
+    const hitung = new Map(bulan.map((b) => [`${b.getFullYear()}-${b.getMonth()}`, 0]));
+    pembinaanList.forEach((p) => {
+      const t = new Date(tanggalKegiatan(p));
+      const kunci = `${t.getFullYear()}-${t.getMonth()}`;
+      if (hitung.has(kunci)) hitung.set(kunci, hitung.get(kunci) + 1);
+    });
+    return bulan.map((b) => ({
+      label: b.toLocaleDateString('id-ID', { month: 'short' }),
+      labelPanjang: b.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }),
+      nilai: hitung.get(`${b.getFullYear()}-${b.getMonth()}`)
+    }));
+  })();
+  const grafikKompromin = (() => {
+    const terbit = komprominList.filter((k) => k.publikasiData === 'Telah Terverifikasi' && Number(k.tahun));
+    if (!terbit.length) return [];
+    const tahun = terbit.map((k) => Number(k.tahun));
+    const awal = Math.max(Math.min(...tahun), Math.max(...tahun) - 7);
+    return Array.from({ length: Math.max(...tahun) - awal + 1 }, (_, i) => {
+      const th = awal + i;
+      return { label: String(th), nilai: terbit.filter((k) => Number(k.tahun) === th).length };
+    });
+  })();
 
   const komprominPerencanaanCount = komprominList.filter(
     k => k.perencanaanData === 'Proses' || k.perencanaanData === 'Belum'
@@ -342,7 +371,7 @@ export default function Dashboard({
           {/* Quick Info Chips */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '4px' }}>
             <span className="dashboard-chip">
-              <strong>{totalMasterOpd}</strong> OPD Terdaftar
+              <strong>{jumlahOpdInti}</strong> OPD · <strong>{jumlahStakeholder}</strong> Stakeholder
             </span>
             <span className="dashboard-chip">
               <strong>{totalKomprominCount}</strong> Kompromin Tercatat
@@ -382,9 +411,15 @@ export default function Dashboard({
       {/* Ringkasan atas: instansi, Kompromin, dan OPD yang sudah menerbitkan */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem' }}>
         <StatCard
-          title="Total Instansi"
-          value={totalMasterOpd}
-          subtext={`${jumlahOpdInti} OPD · ${jumlahStakeholder} stakeholder`}
+          title="Instansi Terdaftar"
+          value={(
+            <span className="dsb-instansi">
+              <span>{jumlahOpdInti}<small>OPD</small></span>
+              <span className="dsb-instansi-pisah" aria-hidden="true" />
+              <span>{jumlahStakeholder}<small>Stakeholder</small></span>
+            </span>
+          )}
+          subtext={`Total ${totalMasterOpd} instansi`}
           icon={Building2}
           color="#2563eb"
           onClick={() => onNavigate && onNavigate('masterOpd')}
@@ -404,6 +439,23 @@ export default function Dashboard({
           icon={CheckCircle2}
           color="#10b981"
           onClick={() => onNavigate && onNavigate('kompromin')}
+        />
+      </div>
+
+      <div className="gbt-baris">
+        <GrafikBatang
+          judul="Pembinaan per bulan"
+          keterangan="Jumlah kegiatan pembinaan menurut tanggal pelaksanaan, 12 bulan terakhir"
+          data={grafikPembinaan}
+          satuan="pembinaan"
+          kosong="Belum ada pembinaan dalam 12 bulan terakhir."
+        />
+        <GrafikBatang
+          judul="Kompromin terbit per tahun"
+          keterangan="Jumlah Kompromin yang sudah terverifikasi menurut tahun data"
+          data={grafikKompromin}
+          satuan="Kompromin"
+          kosong="Belum ada Kompromin yang terbit."
         />
       </div>
 
@@ -571,7 +623,7 @@ export default function Dashboard({
                 onChange={(e) => setFilterOpd(e.target.value)}
                 title="Filter Instansi OPD"
               >
-                <option value="ALL">Semua Instansi OPD ({totalMasterOpd})</option>
+                <option value="ALL">Semua Instansi ({totalMasterOpd})</option>
                 {opdList.map((opd) => (
                   <option key={opd.id} value={opd.id}>
                     {opd.nama}
