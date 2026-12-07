@@ -1,6 +1,7 @@
 import React, { useState, useRef, useId } from 'react';
 import Modal from '../components/Modal';
 import PilihCari from '../components/PilihCari';
+import TabelTerbitKompromin from '../components/TabelTerbitKompromin';
 import { beriPesan } from '../utils/pesan';
 import {
   FileText,
@@ -18,7 +19,9 @@ import {
   BookOpen,
   Search,
   Loader2,
-  RotateCcw
+  RotateCcw,
+  LayoutGrid,
+  Table2
 } from 'lucide-react';
 import { compressImageFile, formatBytes } from '../utils/helpers';
 import { extractPdfFirstPageCover, isPdfFile } from '../utils/pdfCover';
@@ -38,6 +41,8 @@ export default function Kompromin({
   const [searchTerm, setSearchTerm] = useState('');
   const [filterOpd, setFilterOpd] = useState('ALL');
   const [filterStatus, setFilterStatus] = useState('ALL');
+  // Tampilan halaman: katalog buku atau tabel penerbitan per tahun.
+  const [tampilan, setTampilan] = useState('katalog');
 
   // Modals state
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
@@ -356,7 +361,7 @@ export default function Kompromin({
       {/* Header Banner */}
       <div className="riwayat-header-banner">
         <div className="riwayat-header-title">
-          <h2>Repository Publikasi Kompromin</h2>
+          <h2>Publikasi Kompromin</h2>
           <p>
             Katalog terpusat & publikasi Kompilasi Produk Administrasi (Kompromin) resmi OPD Kabupaten Pasaman.
           </p>
@@ -372,6 +377,20 @@ export default function Kompromin({
         </div>
       </div>
 
+      <div className="segmented-tabs kmp-tampilan" role="tablist" aria-label="Tampilan Publikasi Kompromin">
+        <button type="button" role="tab" aria-selected={tampilan === 'katalog'}
+          className={`segmented-tab-btn ${tampilan === 'katalog' ? 'active' : ''}`} onClick={() => setTampilan('katalog')}>
+          <LayoutGrid size={15} aria-hidden="true" /> Katalog Publikasi
+        </button>
+        <button type="button" role="tab" aria-selected={tampilan === 'tabel'}
+          className={`segmented-tab-btn ${tampilan === 'tabel' ? 'active' : ''}`} onClick={() => setTampilan('tabel')}>
+          <Table2 size={15} aria-hidden="true" /> Tabel Penerbitan per Tahun
+        </button>
+      </div>
+
+      {tampilan === 'tabel' ? (
+        <TabelTerbitKompromin komprominList={komprominList} opdList={opdList} />
+      ) : (<>
       {/* Control Bar: Search & Filters */}
       <div className="riwayat-controls-bar">
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)' }}>
@@ -379,7 +398,7 @@ export default function Kompromin({
           <span style={{ fontSize: '0.83rem', fontWeight: 700, color: 'var(--text-main)' }}>Filter Katalog ({filtered.length}):</span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', minWidth: 0, maxWidth: '100%' }}>
           {/* Search Input */}
           <div style={{ position: 'relative', width: '210px' }}>
             <Search size={14} color="var(--text-muted)" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }} />
@@ -393,8 +412,8 @@ export default function Kompromin({
             />
           </div>
 
-          <select className="form-select" style={{ width: 'auto', padding: '6px 12px', fontSize: '0.8rem', height: '36px' }} value={filterOpd} onChange={(e) => setFilterOpd(e.target.value)}>
-            <option value="ALL">Semua Instansi OPD</option>
+          <select className="form-select" style={{ width: 'auto', maxWidth: '100%', padding: '6px 12px', fontSize: '0.8rem', height: '36px' }} value={filterOpd} onChange={(e) => setFilterOpd(e.target.value)}>
+            <option value="ALL">Semua Instansi</option>
             {opdList.map(opd => (
               <option key={opd.id} value={opd.id}>{opd.kode} - {opd.nama}</option>
             ))}
@@ -535,6 +554,7 @@ export default function Kompromin({
           })}
         </div>
       )}
+      </>)}
 
       {/* Modal Form Upload Publikasi */}
       <Modal

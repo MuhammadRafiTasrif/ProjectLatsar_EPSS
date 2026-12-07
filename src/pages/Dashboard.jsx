@@ -388,7 +388,7 @@ export default function Dashboard({
             onClick={() => onNavigate && onNavigate('kompromin')}
             className="btn btn-secondary"
             style={{ padding: '8px 14px', fontSize: '0.82rem', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-            title="Buka repository publikasi Kompromin"
+            title="Buka Publikasi Kompromin"
           >
             <BookOpen size={14} aria-hidden="true" />
             <span>Katalog Publikasi</span>

@@ -44,7 +44,7 @@ export default function Sidebar({
     { id: 'permohonan', label: 'Layanan Pembinaan', icon: FilePlus, perm: 'submitPembinaan' },
     { id: 'riwayat', label: 'Riwayat Pembinaan', icon: History, requireInternal: true, induk: 'permohonan' },
     { id: 'reviu', label: 'Reviu Pembinaan', icon: ClipboardCheck, requireInternal: true, induk: 'permohonan' },
-    { id: 'kompromin', label: 'Repository Kompromin', icon: FileText },
+    { id: 'kompromin', label: 'Publikasi Kompromin', icon: FileText },
     { id: 'aliranExcel', label: 'Aliran Data OPD', icon: FileSpreadsheet },
     { id: 'knowledgeBase', label: 'Knowledgebase', icon: BookOpen },
     { id: 'feedback', label: 'Feedback OPD', icon: MessageSquareText },

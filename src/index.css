@@ -5998,3 +5998,38 @@ input:checked + .slider:before {
 .dsb-instansi > span:not(.dsb-instansi-pisah) { display: inline-flex; align-items: baseline; gap: 5px; }
 .dsb-instansi small { font-size: 0.8rem; font-weight: 700; letter-spacing: 0; color: var(--text-secondary); }
 .dsb-instansi-pisah { align-self: stretch; width: 1px; margin: 4px 0; background: var(--border-color); }
+
+/* Tabel penerbitan Kompromin per tahun */
+.ttk { border: 1px solid var(--border-color); border-radius: var(--radius-lg); background: var(--bg-card); padding: 1rem 1.1rem; min-width: 0; }
+.ttk-kepala { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px 16px; flex-wrap: wrap; margin-bottom: 0.9rem; }
+.ttk-kepala h3 { margin: 0; font-size: 0.98rem; font-weight: 800; color: var(--text-main); }
+.ttk-kepala p { margin: 3px 0 0; font-size: 0.78rem; color: var(--text-muted); max-width: 60ch; }
+.ttk-tab .segmented-tab-btn { display: inline-flex; align-items: center; gap: 6px; }
+.ttk-tab .active .mop-jumlah { background: var(--primary-light); border-color: var(--primary-border); }
+.ttk-gulir { overflow-x: auto; border: 1px solid var(--border-color); border-radius: var(--radius-md); }
+.ttk-tabel { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.82rem; }
+.ttk-tabel th, .ttk-tabel td { padding: 8px 10px; border-bottom: 1px solid var(--border-color); text-align: center; white-space: nowrap; }
+.ttk-tabel thead th { position: sticky; top: 0; background: var(--bg-surface); font-size: 0.74rem; font-weight: 800; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.ttk-tabel tbody tr:hover td, .ttk-tabel tbody tr:hover th { background: var(--bg-surface); }
+.ttk-tabel .ttk-instansi { position: sticky; left: 0; z-index: 1; text-align: left; background: var(--bg-card); border-right: 1px solid var(--border-color); min-width: 220px; white-space: normal; }
+.ttk-tabel thead .ttk-instansi { background: var(--bg-surface); z-index: 2; }
+.ttk-nama { display: block; font-weight: 700; color: var(--text-main); line-height: 1.3; }
+.ttk-kode { display: block; margin-top: 1px; font-size: 0.7rem; font-weight: 600; color: var(--text-muted); }
+.ttk-centang { position: relative; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #10b981; color: #fff; }
+.ttk-centang small { position: absolute; top: -5px; right: -8px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 99px; background: var(--bg-card); border: 1px solid #10b981; color: var(--text-main); font-size: 0.62rem; font-weight: 800; line-height: 13px; }
+.ttk-belum { color: var(--text-muted); opacity: 0.6; }
+.ttk-tabel tfoot th, .ttk-tabel tfoot td { border-bottom: none; background: var(--bg-surface); font-weight: 800; color: var(--text-main); font-variant-numeric: tabular-nums; }
+.ttk-tabel tfoot small { font-weight: 600; color: var(--text-muted); }
+.ttk-kosong { margin: 0; padding: 2rem 0; text-align: center; font-size: 0.82rem; color: var(--text-muted); }
+@media (max-width: 640px) {
+  .ttk-tabel .ttk-instansi { min-width: 150px; }
+  .ttk-tabel th, .ttk-tabel td { padding: 7px 8px; }
+}
+
+/* Publikasi Kompromin: pilihan tampilan katalog / tabel */
+.kmp-tampilan { align-self: flex-start; max-width: 100%; }
+.kmp-tampilan .segmented-tab-btn { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+@media (max-width: 480px) {
+  .kmp-tampilan { align-self: stretch; display: grid; grid-template-columns: 1fr 1fr; }
+  .kmp-tampilan .segmented-tab-btn { justify-content: center; white-space: normal; text-align: center; font-size: 0.78rem; }
+}
