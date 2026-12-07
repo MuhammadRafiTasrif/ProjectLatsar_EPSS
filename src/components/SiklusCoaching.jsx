@@ -2,7 +2,7 @@ import React from 'react';
 import { BarChart3, ClipboardList, FileStack, RotateCcw, Search, ShieldCheck, Users, Wrench } from 'lucide-react';
 
 // Alur pembinaan berkelanjutan, diadaptasi dari situs PSS BPS Kabupaten Pasaman.
-// Tahap 4 sampai 7 (Reviu sampai Verifikasi) dikerjakan di halaman Reviu Pembinaan.
+// Tahap 4 sampai 6 (Reviu sampai Tindak Lanjut OPD) dikerjakan di halaman Reviu Kompromin.
 const LANGKAH = [
   { nama: 'Coaching', ikon: Users },
   { nama: 'Pembuatan Kompromin', ikon: FileStack },
@@ -10,7 +10,7 @@ const LANGKAH = [
   { nama: 'Reviu', ikon: Search, reviu: true },
   { nama: 'Rekomendasi', ikon: ClipboardList, reviu: true },
   { nama: 'Tindak Lanjut OPD', ikon: Wrench, reviu: true },
-  { nama: 'Verifikasi', ikon: ShieldCheck, reviu: true },
+  { nama: 'Verifikasi', ikon: ShieldCheck },
   { nama: 'Coaching Kembali', ikon: RotateCcw }
 ];
 
@@ -30,7 +30,7 @@ export default function SiklusCoaching() {
         ))}
       </ol>
       <div className="skc-pita" aria-hidden="true"><span>Dicatat di halaman ini</span></div>
-      <p className="skc-ket">Tahap 4 sampai 7 dicatat di halaman ini.</p>
+      <p className="skc-ket">Tahap 4 sampai 6 dicatat di halaman ini.</p>
     </section>
   );
 }

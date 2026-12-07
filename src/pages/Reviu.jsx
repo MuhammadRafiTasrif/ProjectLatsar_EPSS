@@ -1,59 +1,53 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  ArrowRight, Check, ClipboardCheck, ExternalLink, FileText, Link2, Paperclip, Pencil, Plus, Search, Trash2, Upload, X
-} from 'lucide-react';
+import { AlertTriangle, ArrowRight, FileText, Search, Trash2, Upload } from 'lucide-react';
 import Modal from '../components/Modal';
 import SiklusCoaching from '../components/SiklusCoaching';
 import { beriPesan } from '../utils/pesan';
 import { formatDateIndo } from '../utils/helpers';
-import { tanggalKegiatan } from '../utils/statusPembinaan';
-import { reviuApi } from '../services/reviuApi';
+import { reviuKomprominApi } from '../services/reviuKomprominApi';
+import { kompresPdf, ukuranMb } from '../utils/kompresPdf';
+import { DOMAIN_REVIU, PIHAK_REVIU, SEMUA_INDIKATOR, tahunAwalReviu } from '../data/indikatorReviu';
 
-const PERAN_OPD = ['role-produsen-opd'];
-const TIPE_BUKTI = '.pdf,.jpg,.jpeg,.png,.webp,.docx,.xlsx';
-const hariIni = () => new Date().toISOString().slice(0, 10);
-const idBaru = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `id-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+const JUMLAH = SEMUA_INDIKATOR.length;
+// Peran yang boleh mengisi kolom tiap peninjau; sama dengan aturan di api/reviu-kompromin.js.
+// Admin BPS boleh mengisi keduanya.
+const PENGISI = {
+  walidata: ['role-walidata-opd', 'role-admin'],
+  bps: ['role-ketua-tim', 'role-admin']
+};
+const MAKS_ASLI = 50 * 1024 * 1024;
+const MAKS_UNGGAH = 10 * 1024 * 1024;
+const PERAN_OPD = ['role-produsen-opd', 'role-walidata-opd'];
+const NOMOR = Object.fromEntries(SEMUA_INDIKATOR.map((i, n) => [i.kode, n + 1]));
+const terbit = (k) => k.statusVerifikasi === 'Terverifikasi' || k.publikasiData === 'Telah Terverifikasi';
+const kunci = (komprominId, tahun, indikator) => `${komprominId}|${tahun}|${indikator}`;
 
-// Indikator awal diambil dari empat tahapan penyusunan Kompromin. Admin bebas mengubah atau menambah.
-const INDIKATOR_AWAL = [
-  'Perencanaan data: tujuan, jenis data, sumber, dan metode pengumpulan sudah ditetapkan',
-  'Pengumpulan data dilakukan sesuai metode dan instrumen yang direncanakan',
-  'Data sudah diperiksa (duplikasi, salah input, outlier) lalu dianalisis',
-  'Data disebarluaskan beserta metadata (metodologi, definisi variabel, periode)'
+const SARING = [
+  { id: 'semua', label: 'Semua' },
+  { id: 'belum', label: 'Belum direviu' },
+  { id: 'tindak', label: 'Menunggu OPD' },
+  { id: 'lengkap', label: 'Reviu lengkap' }
 ];
 
-const indikatorKosong = (nama = '') => ({ id: idBaru(), nama, terpenuhi: '', catatan: '', buktiTautan: '', buktiPath: '', buktiNama: '' });
-const rekomendasiKosong = (indikatorId = '', teks = '') => ({
-  id: idBaru(), teks, indikatorId, tindakLanjut: '', tanggalTindakLanjut: '', buktiTautan: '', buktiPath: '', buktiNama: '',
-  verifikasi: 'menunggu', catatanVerifikasi: '', tanggalVerifikasi: ''
-});
+const STATUS_TL = {
+  tunggu: { kelas: 'rvu-tunggu', label: 'Menunggu konfirmasi OPD' },
+  sudah: { kelas: 'rvu-terima', label: 'Sudah ditindaklanjuti' },
+  belum: { kelas: 'rvu-ulang', label: 'Belum ditindaklanjuti' }
+};
 
-// Posisi setiap rekomendasi dalam siklus: menunggu OPD, menunggu verifikasi, perlu perbaikan, atau terverifikasi.
-function posisi(r) {
-  if (!r.tindakLanjut) return { kunci: 'opd', label: 'Menunggu tindak lanjut OPD' };
-  if (r.verifikasi === 'diterima') return { kunci: 'terima', label: 'Terverifikasi' };
-  if (r.verifikasi === 'perbaikan') return { kunci: 'ulang', label: 'Perlu perbaikan lagi' };
-  return { kunci: 'tunggu', label: 'Menunggu verifikasi' };
-}
-
-// Indikator dihitung terpenuhi bila sejak awal terpenuhi, atau perbaikan terkaitnya sudah diterima.
-function terpenuhiAkhir(ind, rek) {
-  return ind.terpenuhi === 'ya' || rek.some((r) => r.indikatorId === ind.id && r.tindakLanjut && r.verifikasi === 'diterima');
-}
-
-function hitung(data) {
-  const ind = data?.indikator || [];
-  const rek = data?.rekomendasi || [];
-  const indOk = ind.filter((i) => terpenuhiAkhir(i, rek)).length;
-  return {
-    ind: ind.length,
-    indAwal: ind.filter((i) => i.terpenuhi === 'ya').length,
-    indOk,
-    rek: rek.length,
-    rekTL: rek.filter((r) => r.tindakLanjut).length,
-    rekOk: rek.filter((r) => posisi(r).kunci === 'terima').length,
-    persen: ind.length ? Math.round((indOk / ind.length) * 100) : 0
-  };
+// Rekap satu Kompromin pada satu tahun reviu.
+function hitung(peta, komprominId, tahun, daftarIndikator = SEMUA_INDIKATOR) {
+  const c = { walidata: 0, bps: 0, direviu: 0, sudah: 0, belum: 0, tunggu: 0 };
+  daftarIndikator.forEach(({ kode }) => {
+    const r = peta.get(kunci(komprominId, tahun, kode));
+    if (!r) return;
+    if (r.walidata) c.walidata += 1;
+    if (r.bps) c.bps += 1;
+    if (!r.walidata && !r.bps) return;
+    c.direviu += 1;
+    c[r.tindakLanjut?.status || 'tunggu'] += 1;
+  });
+  return c;
 }
 
 function Batang({ persen, label }) {
@@ -64,238 +58,221 @@ function Batang({ persen, label }) {
   );
 }
 
-function BuktiLihat({ r, buka, label }) {
-  if (!r.buktiPath && !r.buktiTautan) return <p className="rvu-tanpa">Belum ada {label.toLowerCase()}.</p>;
+function KolomPihak({ pihak, data, bolehIsi, sibuk, labelSibuk, onKirim, onHapus, onBuka }) {
+  const [catatan, setCatatan] = useState(data?.catatan || '');
+  useEffect(() => { setCatatan(data?.catatan || ''); }, [data?.catatan]);
+  const berubah = catatan.trim() !== (data?.catatan || '');
+
   return (
-    <div className="rvu-bukti-lihat">
-      <span className="rvu-bukti-label">{label}</span>
-      {r.buktiPath && (
-        <button type="button" className="rwy-tautan" onClick={() => buka(r)}>
-          <FileText size={14} aria-hidden="true" /> {r.buktiNama || 'Unduh berkas'}
+    <div className={`rvk-pihak${data ? ' ada' : ''}`}>
+      <span className="rvk-pihak-nama">{pihak.lengkap}</span>
+      {data?.berkas && (
+        <button type="button" className="rvk-berkas" onClick={onBuka}>
+          <FileText size={15} aria-hidden="true" />
+          <span>{data.nama}</span>
         </button>
       )}
-      {r.buktiTautan && (
-        <a className="rwy-tautan" href={r.buktiTautan} target="_blank" rel="noreferrer noopener">
-          <ExternalLink size={14} aria-hidden="true" /> Buka tautan
-        </a>
+      {!bolehIsi && data?.catatan && <p className="rvu-catatan">{data.catatan}</p>}
+      {data?.pada && <span className="rvk-waktu">Diperbarui {formatDateIndo(data.pada)}</span>}
+      {!data && <span className="rvk-belum">Belum ada hasil reviu</span>}
+      {bolehIsi && (
+        <>
+          <textarea className="form-input rvk-catatan" rows={2} maxLength={3000} value={catatan}
+            aria-label={`Catatan reviu ${pihak.label}`} placeholder="Catatan atau rekomendasi untuk OPD"
+            onChange={(e) => setCatatan(e.target.value)} disabled={sibuk} />
+          <div className="rvk-pihak-aksi">
+            <label className={`btn btn-secondary rvu-unggah${sibuk ? ' sibuk' : ''}`}>
+              <Upload size={14} aria-hidden="true" />
+              {sibuk ? labelSibuk || 'Menyimpan…' : data?.berkas ? 'Ganti PDF' : 'Unggah PDF'}
+              <input
+                type="file"
+                accept="application/pdf,.pdf"
+                disabled={sibuk}
+                aria-label={`${data?.berkas ? 'Ganti' : 'Unggah'} PDF reviu ${pihak.label}`}
+                onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onKirim(f, catatan); }}
+              />
+            </label>
+            <button type="button" className="btn btn-primary rvk-simpan-catatan" disabled={sibuk || !berubah || (!catatan.trim() && !data?.berkas)}
+              onClick={() => onKirim(null, catatan)}>
+              Simpan catatan
+            </button>
+            {data && (
+              <button type="button" className="rvu-ikon" onClick={onHapus} disabled={sibuk} aria-label={`Hapus reviu ${pihak.label}`}>
+                <Trash2 size={15} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </>
       )}
     </div>
   );
 }
 
-function BuktiIsi({ r, label, ubah, unggah, mengunggah }) {
+function TindakLanjut({ r, bolehIsi, sibuk, onSimpan, namaOpd }) {
+  const tl = r?.tindakLanjut;
+  const [draf, setDraf] = useState({ status: tl?.status || '', catatan: tl?.catatan || '' });
+  useEffect(() => { setDraf({ status: tl?.status || '', catatan: tl?.catatan || '' }); }, [tl?.status, tl?.catatan]);
+
+  if (!r?.walidata && !r?.bps) {
+    return <p className="rvk-tl rvk-tl-kosong">Konfirmasi tindak lanjut OPD dibuka setelah ada hasil reviu.</p>;
+  }
+  const s = STATUS_TL[tl?.status || 'tunggu'];
+  const berubah = draf.status !== (tl?.status || '') || draf.catatan !== (tl?.catatan || '');
   return (
-    <div className="rvu-bukti">
-      <span className="form-label">{label}</span>
-      {r.buktiPath ? (
-        <div className="rvu-berkas">
-          <Paperclip size={14} aria-hidden="true" />
-          <span>{r.buktiNama || 'Berkas'}</span>
-          <button type="button" className="rvu-ikon" onClick={() => ubah({ buktiPath: '', buktiNama: '' })} aria-label={`Lepas berkas ${label.toLowerCase()}`}>
-            <X size={14} aria-hidden="true" />
-          </button>
-        </div>
-      ) : (
-        <label className={`btn btn-secondary rvu-unggah${mengunggah === r.id ? ' sibuk' : ''}`}>
-          <Upload size={14} aria-hidden="true" />
-          {mengunggah === r.id ? 'Mengunggah…' : 'Unggah berkas'}
-          <input type="file" accept={TIPE_BUKTI} disabled={Boolean(mengunggah)}
-            onChange={(e) => { unggah(r.id, e.target.files?.[0], ubah); e.target.value = ''; }} />
-        </label>
-      )}
-      <div className="rvu-tautan-isi">
-        <Link2 size={14} aria-hidden="true" />
-        <input type="url" className="form-input" placeholder="atau tempel tautan Google Drive / situs"
-          aria-label={`Tautan ${label.toLowerCase()}`} value={r.buktiTautan} onChange={(e) => ubah({ buktiTautan: e.target.value })} />
+    <div className="rvk-tl">
+      <div className="rvk-tl-kepala">
+        <span className="rvk-tl-judul">Tindak lanjut OPD</span>
+        <span className={`rvu-chip terpilih ${s.kelas}`}>{s.label}</span>
       </div>
+      {!bolehIsi && tl?.catatan && <p className="rvu-catatan">{tl.catatan}</p>}
+      {!bolehIsi && !tl && <p className="rvk-tl-kosong">Konfirmasi diisi oleh akun {namaOpd}.</p>}
+      {bolehIsi && (
+        <form className="rvk-tl-form" onSubmit={(e) => { e.preventDefault(); onSimpan(draf); }}>
+          <fieldset className="rvu-status-pilih">
+            <legend className="form-label">Apakah rekomendasi reviu sudah ditindaklanjuti?</legend>
+            {[['sudah', 'Sudah', 'rvu-terima'], ['belum', 'Belum', 'rvu-ulang']].map(([id, label, kelas]) => (
+              <label key={id} className={`rvu-chip ${kelas}${draf.status === id ? ' terpilih' : ''}`}>
+                <input type="radio" name={`tl-${r.indikator}`} value={id} checked={draf.status === id}
+                  onChange={() => setDraf({ ...draf, status: id })} />
+                {label}
+              </label>
+            ))}
+          </fieldset>
+          <textarea className="form-input" rows={2} maxLength={2000} value={draf.catatan}
+            aria-label="Keterangan tindak lanjut"
+            placeholder={draf.status === 'belum' ? 'Kendala dan rencana penyelesaiannya' : 'Apa yang sudah dikerjakan'}
+            onChange={(e) => setDraf({ ...draf, catatan: e.target.value })} />
+          <button type="submit" className="btn btn-primary rvk-tl-simpan" disabled={!draf.status || !berubah || sibuk}>
+            {sibuk ? 'Menyimpan…' : 'Simpan konfirmasi'}
+          </button>
+        </form>
+      )}
     </div>
   );
 }
 
-function Pilihan({ nama, nilai, opsi, ubah, legenda }) {
-  return (
-    <fieldset className="rvu-status-pilih">
-      <legend className="form-label">{legenda}</legend>
-      {opsi.map(([id, label, kelas]) => (
-        <label key={id} className={`rvu-chip ${kelas}${nilai === id ? ' terpilih' : ''}`}>
-          <input type="radio" name={nama} value={id} checked={nilai === id} onChange={() => ubah(id)} />
-          {label}
-        </label>
-      ))}
-    </fieldset>
-  );
-}
+export default function Reviu({ komprominList = [], currentRole, currentUser }) {
+  const tahunIni = new Date().getFullYear();
+  const peran = currentRole?.id;
+  // Akun OPD hanya melihat Kompromin instansinya sendiri, juga di server (api/reviu-kompromin.js).
+  const hanyaMilikSendiri = peran === 'role-produsen-opd' || currentUser?.roleId === 'role-produsen-opd';
 
-const TAB = [
-  { id: 'indikator', judul: 'Checklist Indikator' },
-  { id: 'tindak', judul: 'Tindak Lanjut OPD' },
-  { id: 'verifikasi', judul: 'Verifikasi Perbaikan' }
-];
-
-const labelIndikator = (ind, rek) => {
-  if (ind.terpenuhi === 'ya') return 'Terpenuhi';
-  if (ind.terpenuhi === 'tidak') return terpenuhiAkhir(ind, rek) ? 'Terpenuhi setelah perbaikan' : 'Belum terpenuhi';
-  return 'Belum diperiksa';
-};
-const kelasIndikator = (ind, rek) => (terpenuhiAkhir(ind, rek) ? 'rvu-terima' : ind.terpenuhi === 'tidak' ? 'rvu-ulang' : 'rvu-opd');
-
-export default function Reviu({ pembinaanList = [], opdList = [], currentRole, currentUser }) {
-  const bolehIsi = currentUser?.roleId === 'role-admin';
-  const tampilanOpd = PERAN_OPD.includes(currentRole?.id) && currentUser?.opdId;
-
-  const [reviu, setReviu] = useState({});
+  const [peta, setPeta] = useState(new Map());
   const [memuat, setMemuat] = useState(true);
   const [galat, setGalat] = useState('');
+  const [tahun, setTahun] = useState(tahunIni);
   const [cari, setCari] = useState('');
   const [saring, setSaring] = useState('semua');
-  const [filterOpd, setFilterOpd] = useState('ALL');
   const [bukaId, setBukaId] = useState(null);
-  const [tab, setTab] = useState('indikator');
-  const [form, setForm] = useState(null);
-  const [menyimpan, setMenyimpan] = useState(false);
-  const [mengunggah, setMengunggah] = useState(null);
+  const [domain, setDomain] = useState(DOMAIN_REVIU[0].id);
+  const [sibuk, setSibuk] = useState('');
+  const [labelSibuk, setLabelSibuk] = useState('');
 
   useEffect(() => {
     let batal = false;
-    reviuApi.daftar()
-      .then((daftar) => { if (!batal) setReviu(Object.fromEntries(daftar.map((r) => [r.pembinaanId, r]))); })
+    reviuKomprominApi.daftar()
+      .then((daftar) => { if (!batal) setPeta(new Map(daftar.map((r) => [kunci(r.komprominId, r.tahun, r.indikator), r]))); })
       .catch((e) => { if (!batal) setGalat(e.message); })
       .finally(() => { if (!batal) setMemuat(false); });
     return () => { batal = true; };
   }, []);
 
-  const selesai = useMemo(() => pembinaanList
-    .filter((p) => p.status === 'Selesai')
-    .filter((p) => !tampilanOpd || p.opdId === currentUser.opdId)
-    .sort((a, b) => String(tanggalKegiatan(b)).localeCompare(String(tanggalKegiatan(a)))), [pembinaanList, tampilanOpd, currentUser]);
+  const semua = useMemo(() => komprominList
+    .filter(terbit)
+    .filter((k) => !hanyaMilikSendiri || (currentUser?.opdId && k.opdId === currentUser.opdId)), [komprominList, hanyaMilikSendiri, currentUser]);
 
-  const ringkas = useMemo(() => {
-    const total = { ind: 0, indOk: 0, rek: 0, rekOk: 0 };
-    const perOpd = new Map();
-    selesai.forEach((p) => {
-      const r = reviu[p.id];
-      if (!r) return;
-      const c = hitung(r);
-      Object.keys(total).forEach((k) => { total[k] += c[k]; });
-      const o = perOpd.get(p.opdId) || { id: p.opdId, nama: p.opdNama, ind: 0, indOk: 0 };
-      o.ind += c.ind;
-      o.indOk += c.indOk;
-      perOpd.set(p.opdId, o);
-    });
-    return {
-      direviu: selesai.filter((p) => reviu[p.id]).length,
-      ...total,
-      opd: [...perOpd.values()].filter((o) => o.ind)
-        .map((o) => ({ ...o, persen: Math.round((o.indOk / o.ind) * 100) }))
-        .sort((a, b) => b.persen - a.persen || a.nama.localeCompare(b.nama))
-    };
-  }, [selesai, reviu]);
+  const pilihanTahun = useMemo(() => {
+    const awal = Math.min(tahunIni, ...semua.map((k) => tahunAwalReviu(k.tahun, tahunIni)));
+    return Array.from({ length: tahunIni - awal + 1 }, (_, i) => tahunIni - i);
+  }, [semua, tahunIni]);
+
+  // Kompromin yang wajib direviu pada tahun terpilih, beserta tahun sebelumnya yang terlewat.
+  const wajib = useMemo(() => semua
+    .filter((k) => tahunAwalReviu(k.tahun, tahunIni) <= tahun)
+    .map((k) => {
+      const c = hitung(peta, k.id, tahun);
+      const terlewat = [];
+      for (let t = tahunAwalReviu(k.tahun, tahunIni); t < tahun; t += 1) {
+        if (!hitung(peta, k.id, t).direviu) terlewat.push(t);
+      }
+      return { k, c, terlewat };
+    })
+    .sort((a, b) => a.c.direviu - b.c.direviu || a.k.opdNama.localeCompare(b.k.opdNama)), [semua, peta, tahun, tahunIni]);
+
+  const ringkas = useMemo(() => wajib.reduce((t, { c }) => ({
+    direviu: t.direviu + (c.direviu ? 1 : 0),
+    lengkap: t.lengkap + (c.walidata === JUMLAH && c.bps === JUMLAH ? 1 : 0),
+    indikator: t.indikator + c.direviu,
+    sudah: t.sudah + c.sudah
+  }), { direviu: 0, lengkap: 0, indikator: 0, sudah: 0 }), [wajib]);
 
   const kata = cari.trim().toLowerCase();
-  const tampil = selesai.filter((p) => {
-    if (filterOpd !== 'ALL' && p.opdId !== filterOpd) return false;
-    if (saring === 'belum' && reviu[p.id]) return false;
-    if (saring === 'sudah' && !reviu[p.id]) return false;
-    return !kata || `${p.topik} ${p.opdNama}`.toLowerCase().includes(kata);
+  const tampil = wajib.filter(({ k, c }) => {
+    if (saring === 'belum' && c.direviu) return false;
+    if (saring === 'tindak' && !c.tunggu) return false;
+    if (saring === 'lengkap' && !(c.walidata === JUMLAH && c.bps === JUMLAH)) return false;
+    return !kata || `${k.judul} ${k.opdNama}`.toLowerCase().includes(kata);
   });
 
-  const item = bukaId ? pembinaanList.find((p) => p.id === bukaId) : null;
-  const dataItem = item ? reviu[item.id] : null;
-  const isi = form || dataItem;
+  const item = bukaId ? semua.find((k) => k.id === bukaId) : null;
+  const pemilik = item && PERAN_OPD.includes(peran) && currentUser?.opdId === item.opdId;
+  const tutup = () => { if (!sibuk) setBukaId(null); };
+  const buka = (k) => { setBukaId(k.id); setDomain(DOMAIN_REVIU[0].id); };
 
-  const buka = (p) => {
-    setBukaId(p.id);
-    setTab('indikator');
-    // Admin langsung masuk formulir bila reviu belum ada, dengan indikator awal siap diperiksa.
-    setForm(!reviu[p.id] && bolehIsi
-      ? { tanggalReviu: hariIni(), kesimpulan: '', indikator: INDIKATOR_AWAL.map((n) => indikatorKosong(n)), rekomendasi: [] }
-      : null);
-  };
-  const tutup = () => { if (menyimpan || mengunggah) return; setBukaId(null); setForm(null); };
-  const mulaiUbah = () => setForm({
-    tanggalReviu: dataItem.tanggalReviu,
-    kesimpulan: dataItem.kesimpulan,
-    indikator: (dataItem.indikator || []).map((r) => ({ ...indikatorKosong(), ...r })),
-    rekomendasi: (dataItem.rekomendasi || []).map((r) => ({ ...rekomendasiKosong(), ...r }))
+  const pasang = (s, r) => setPeta((lama) => {
+    const baru = new Map(lama);
+    const kk = kunci(s.komprominId, s.tahun, s.indikator);
+    if (r) baru.set(kk, r); else baru.delete(kk);
+    return baru;
   });
 
-  const ubahButir = (jenis, id, perubahan) => setForm((f) => ({ ...f, [jenis]: f[jenis].map((r) => (r.id === id ? { ...r, ...perubahan } : r)) }));
-  const tambahButir = (jenis, baru) => setForm((f) => ({ ...f, [jenis]: [...f[jenis], baru] }));
-  const hapusButir = (jenis, id) => setForm((f) => ({
-    ...f,
-    [jenis]: f[jenis].filter((r) => r.id !== id),
-    // Rekomendasi milik indikator yang dihapus tetap disimpan, hanya kaitannya dilepas.
-    ...(jenis === 'indikator' ? { rekomendasi: f.rekomendasi.map((r) => (r.indikatorId === id ? { ...r, indikatorId: '' } : r)) } : {})
-  }));
-
-  const buatRekomendasi = (ind) => {
-    tambahButir('rekomendasi', rekomendasiKosong(ind.id, `Penuhi indikator: ${ind.nama}`));
-    setTab('tindak');
-  };
-
-  const unggah = async (idButir, file, ubah) => {
-    if (!file) return;
-    if (file.size > 5 * 1024 * 1024) { beriPesan('Ukuran berkas maksimal 5 MB.', 'galat'); return; }
-    setMengunggah(idButir);
+  const jalankan = async (tanda, kerja, pesan) => {
+    setSibuk(tanda);
     try {
-      const path = await reviuApi.unggahBukti(item.id, file);
-      ubah({ buktiPath: path, buktiNama: file.name });
+      beriPesan((await kerja()) || pesan);
     } catch (e) {
       beriPesan(e.message, 'galat');
     } finally {
-      setMengunggah(null);
+      setSibuk('');
+      setLabelSibuk('');
     }
   };
 
-  const simpan = async () => {
-    const indKosong = form.indikator.findIndex((r) => !r.nama.trim());
-    if (indKosong >= 0) { setTab('indikator'); beriPesan(`Indikator nomor ${indKosong + 1} belum diisi.`, 'galat'); return; }
-    const rekKosong = form.rekomendasi.findIndex((r) => !r.teks.trim());
-    if (rekKosong >= 0) { setTab('tindak'); beriPesan(`Rekomendasi nomor ${rekKosong + 1} belum diisi.`, 'galat'); return; }
-    if (!form.indikator.length && !form.rekomendasi.length) { beriPesan('Isi minimal satu indikator atau rekomendasi.', 'galat'); return; }
-    setMenyimpan(true);
-    try {
-      const hasil = await reviuApi.simpan({
-        pembinaanId: item.id, tanggalReviu: form.tanggalReviu, kesimpulan: form.kesimpulan,
-        indikator: form.indikator, rekomendasi: form.rekomendasi
-      });
-      setReviu((lama) => ({ ...lama, [item.id]: hasil }));
-      setForm(null);
-      beriPesan('Reviu tersimpan.');
-    } catch (err) {
-      beriPesan(err.message, 'galat');
-    } finally {
-      setMenyimpan(false);
-    }
+  const sasaran = (kode) => ({ komprominId: item.id, tahun, indikator: kode });
+  const kirim = (kode, pihak, file, catatan) => {
+    if (file && file.type !== 'application/pdf') { beriPesan('Hasil reviu harus berupa PDF.', 'galat'); return; }
+    if (file && file.size > MAKS_ASLI) { beriPesan('PDF terlalu besar. Maksimal 50 MB sebelum dikompres.', 'galat'); return; }
+    jalankan(`${kode}|${pihak}`, async () => {
+      let kecil = null;
+      if (file) {
+        setLabelSibuk('Mengompres…');
+        kecil = await kompresPdf(file);
+        if (kecil.akhir > MAKS_UNGGAH) throw new Error(`Setelah dikompres PDF masih ${ukuranMb(kecil.akhir)}. Maksimal 10 MB, coba pisahkan halamannya.`);
+        setLabelSibuk('Mengunggah…');
+      }
+      pasang(sasaran(kode), await reviuKomprominApi.kirimReviu(sasaran(kode), pihak, kecil?.file || null, catatan));
+      if (!kecil) return 'Catatan reviu tersimpan.';
+      return kecil.akhir < kecil.awal
+        ? `PDF reviu tersimpan, dikompres dari ${ukuranMb(kecil.awal)} menjadi ${ukuranMb(kecil.akhir)}.`
+        : 'PDF reviu tersimpan.';
+    }, '');
   };
-
-  const hapus = async () => {
-    if (!window.confirm('Hapus reviu ini beserta semua berkas buktinya?')) return;
-    setMenyimpan(true);
-    try {
-      await reviuApi.hapus(item.id);
-      setReviu((lama) => { const b = { ...lama }; delete b[item.id]; return b; });
-      setMenyimpan(false);
-      setBukaId(null);
-      setForm(null);
-      beriPesan('Reviu dihapus.');
-    } catch (err) {
-      setMenyimpan(false);
-      beriPesan(err.message, 'galat');
-    }
+  const hapus = (kode, pihak) => {
+    if (!window.confirm('Hapus PDF dan catatan reviu ini? Jika tidak ada reviu lain di indikator ini, konfirmasi tindak lanjut OPD ikut terhapus.')) return;
+    jalankan(`${kode}|${pihak}`, async () => pasang(sasaran(kode), await reviuKomprominApi.hapusReviu(sasaran(kode), pihak)), 'Reviu dihapus.');
   };
+  const simpanTl = (kode, draf) => jalankan(`${kode}|tl`, async () => pasang(sasaran(kode), await reviuKomprominApi.tindakLanjut(sasaran(kode), draf.status, draf.catatan)), 'Konfirmasi tindak lanjut tersimpan.');
+  const bukaBerkas = (kode, pihak) => reviuKomprominApi.buka(sasaran(kode), pihak).catch((e) => beriPesan(e.message, 'galat'));
 
-  const bukaBukti = (r) => reviuApi.bukaBukti(item.id, r.buktiPath).catch((e) => beriPesan(e.message, 'galat'));
-  const namaIndikator = (id) => isi?.indikator?.find((x) => x.id === id)?.nama;
-  const h = isi ? hitung(isi) : null;
-  const angkaTab = h ? { indikator: `${h.indAwal}/${h.ind} terpenuhi saat reviu`, tindak: `${h.rekTL}/${h.rek} ditindaklanjuti`, verifikasi: `${h.rekOk}/${h.rek} diterima` } : {};
+  const domainAktif = DOMAIN_REVIU.find((d) => d.id === domain);
+  const cItem = item ? hitung(peta, item.id, tahun) : null;
 
   return (
     <div className="rwy rvu">
       <div className="riwayat-header-banner">
         <div className="riwayat-header-title">
-          <h2>Reviu Pembinaan</h2>
-          <p>Memastikan pembinaan menghasilkan perubahan yang dapat dilihat dan dibuktikan.</p>
+          <h2>Reviu Kompromin</h2>
+          <p>Setiap Kompromin yang terbit direviu setiap tahun oleh Walidata dan Tim Statistik Sektoral BPS, lalu ditindaklanjuti OPD.</p>
         </div>
       </div>
 
@@ -303,366 +280,143 @@ export default function Reviu({ pembinaanList = [], opdList = [], currentRole, c
 
       {galat && <div className="rwy-panel rvu-galat" role="alert">{galat}</div>}
 
-      <section className="rvu-ringkas" aria-label="Ringkasan reviu">
+      <div className="rvk-alat">
+        <label className="rvk-tahun">
+          <span className="form-label">Tahun reviu</span>
+          <select className="form-input" value={tahun} onChange={(e) => setTahun(Number(e.target.value))}>
+            {pilihanTahun.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+        </label>
+        <label className="rvk-cari">
+          <span className="form-label">Cari</span>
+          <span className="rvk-cari-isi">
+            <Search size={15} aria-hidden="true" />
+            <input className="form-input" type="search" value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Judul Kompromin atau instansi" />
+          </span>
+        </label>
+      </div>
+
+      <section className="rvu-ringkas" aria-label={`Ringkasan reviu ${tahun}`}>
         <div className="rwy-panel rvu-angka">
           <span className="rvu-angka-label">Sudah direviu</span>
-          <strong>{memuat ? '…' : ringkas.direviu}<small> / {selesai.length}</small></strong>
-          <Batang persen={selesai.length ? (ringkas.direviu / selesai.length) * 100 : 0} label={`${ringkas.direviu} dari ${selesai.length} pembinaan selesai sudah direviu`} />
-          <span className="rvu-angka-sub">dari pembinaan yang sudah selesai</span>
-        </div>
-        <div className="rwy-panel rvu-angka rvu-angka-utama">
-          <span className="rvu-angka-label">Indikator terpenuhi</span>
-          <strong>{memuat ? '…' : `${ringkas.ind ? Math.round((ringkas.indOk / ringkas.ind) * 100) : 0}%`}</strong>
-          <span className="rvu-angka-sub">{ringkas.indOk} dari {ringkas.ind} indikator, termasuk setelah perbaikan</span>
+          <strong>{memuat ? '…' : ringkas.direviu}<small> / {wajib.length}</small></strong>
+          <Batang persen={wajib.length ? (ringkas.direviu / wajib.length) * 100 : 0} label={`${ringkas.direviu} dari ${wajib.length} Kompromin sudah direviu tahun ${tahun}`} />
+          <span className="rvu-angka-sub">Kompromin yang wajib direviu tahun {tahun}</span>
         </div>
         <div className="rwy-panel rvu-angka">
-          <span className="rvu-angka-label">Perbaikan terverifikasi</span>
-          <strong>{memuat ? '…' : ringkas.rekOk}<small> / {ringkas.rek}</small></strong>
-          <span className="rvu-angka-sub">rekomendasi yang perbaikannya diterima BPS</span>
+          <span className="rvu-angka-label">Reviu lengkap</span>
+          <strong>{memuat ? '…' : ringkas.lengkap}<small> / {wajib.length}</small></strong>
+          <span className="rvu-angka-sub">Walidata dan BPS sudah mengunggah reviu untuk ke-{JUMLAH} indikator</span>
+        </div>
+        <div className="rwy-panel rvu-angka rvu-angka-utama">
+          <span className="rvu-angka-label">Sudah ditindaklanjuti</span>
+          <strong>{memuat ? '…' : ringkas.sudah}<small> / {ringkas.indikator}</small></strong>
+          <span className="rvu-angka-sub">indikator yang tindak lanjutnya sudah dikonfirmasi OPD</span>
         </div>
       </section>
 
-      {ringkas.opd.length > 0 && !tampilanOpd && (
-        <section className="rwy-panel rvu-opd" aria-labelledby="rvu-opd-judul">
-          <h3 id="rvu-opd-judul">Pemenuhan indikator per OPD</h3>
-          <ul>
-            {ringkas.opd.map((o) => (
-              <li key={o.id}>
-                <button type="button" className={`rvu-opd-baris${filterOpd === o.id ? ' aktif' : ''}`}
-                  onClick={() => setFilterOpd(filterOpd === o.id ? 'ALL' : o.id)} aria-pressed={filterOpd === o.id}>
-                  <span className="rvu-opd-nama">{o.nama}</span>
-                  <Batang persen={o.persen} label={`${o.persen}% indikator terpenuhi`} />
-                  <span className="rvu-opd-nilai">{o.indOk}/{o.ind}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <div className="rwy-panel rwy-saring">
-        <div className="segmented-tabs" role="tablist" aria-label="Saring reviu">
-          {[['semua', 'Semua'], ['belum', 'Belum direviu'], ['sudah', 'Sudah direviu']].map(([id, label]) => (
+      <div className="rwy-panel">
+        <div className="segmented-tabs rvk-saring" role="tablist" aria-label="Saring Kompromin">
+          {SARING.map(({ id, label }) => (
             <button key={id} type="button" role="tab" aria-selected={saring === id}
               className={`segmented-tab-btn ${saring === id ? 'active' : ''}`} onClick={() => setSaring(id)}>{label}</button>
           ))}
         </div>
-        <div className="rwy-saring-baris pmh-saring">
-          <div className="rwy-cari">
-            <Search size={18} aria-hidden="true" />
-            <input type="search" className="form-input" placeholder="Cari kegiatan atau OPD" aria-label="Cari kegiatan atau OPD"
-              value={cari} onChange={(e) => setCari(e.target.value)} />
-            {cari && <button type="button" className="rwy-cari-hapus" onClick={() => setCari('')} aria-label="Hapus pencarian"><X size={16} aria-hidden="true" /></button>}
-          </div>
-          {!tampilanOpd && (
-            <select className="form-select rwy-pilih" aria-label="Saring instansi" value={filterOpd} onChange={(e) => setFilterOpd(e.target.value)}>
-              <option value="ALL">Semua instansi</option>
-              {opdList.map((o) => <option key={o.id} value={o.id}>{o.nama}</option>)}
-            </select>
-          )}
-        </div>
-      </div>
 
-      {tampil.length === 0 ? (
-        <div className="rwy-panel empty-state">
-          <div className="empty-state-icon"><ClipboardCheck size={24} aria-hidden="true" /></div>
-          <p className="empty-state-title">{selesai.length ? 'Tidak ada kegiatan yang cocok' : 'Belum ada pembinaan yang selesai'}</p>
-          <p className="empty-state-desc">
-            {selesai.length ? 'Ubah kata kunci atau saringan di atas.' : 'Pembinaan bisa direviu setelah hasilnya dicatat di Riwayat Pembinaan.'}
-          </p>
-        </div>
-      ) : (
-        <ul className="rwy-panel rvu-daftar">
-          {tampil.map((p) => {
-            const r = reviu[p.id];
-            const c = hitung(r);
-            return (
-              <li key={p.id}>
-                <button type="button" className="rvu-kartu" onClick={() => buka(p)}>
+        {semua.length === 0 ? (
+          <p className="rvu-kosong">Belum ada Kompromin yang terbit. Reviu dimulai setelah Kompromin diverifikasi dan terbit.</p>
+        ) : tampil.length === 0 ? (
+          <p className="rvu-kosong">Tidak ada Kompromin yang cocok dengan saringan ini.</p>
+        ) : (
+          <ul className="rvu-daftar">
+            {tampil.map(({ k, c, terlewat }) => (
+              <li key={k.id}>
+                <button type="button" className="rvu-kartu rvk-kartu" onClick={() => buka(k)}>
                   <span className="rvu-kartu-isi">
-                    <span className="rwy-judul">{p.topik}</span>
-                    <span className="rwy-sub">{p.opdNama} · dibina {formatDateIndo(tanggalKegiatan(p))}</span>
+                    <span className="rvk-judul">{k.judul}</span>
+                    <span className="rvk-sub">{k.opdNama} · tahun data {k.tahun}</span>
+                    {terlewat.length > 0 && (
+                      <span className="rvk-terlewat">
+                        <AlertTriangle size={13} aria-hidden="true" /> Reviu {terlewat.join(', ')} terlewat
+                      </span>
+                    )}
                   </span>
-                  {r ? (
-                    <span className="rvu-kartu-status">
-                      <span className="rvu-kartu-angka">Indikator {c.indOk}/{c.ind} terpenuhi</span>
-                      <Batang persen={c.persen} label={`${c.persen}% indikator terpenuhi`} />
-                      <span className="rwy-sub">{c.rek ? `Perbaikan ${c.rekOk}/${c.rek} terverifikasi` : `Direviu ${formatDateIndo(r.tanggalReviu)}`}</span>
-                    </span>
-                  ) : (
-                    <span className="rvu-kartu-status">
-                      <span className="rvu-lencana">{memuat ? 'Memuat…' : 'Belum direviu'}</span>
-                    </span>
-                  )}
+                  <span className="rvu-kartu-status">
+                    {memuat ? (
+                      <span className="rvu-lencana">Memuat…</span>
+                    ) : c.direviu === 0 ? (
+                      <span className="rvu-lencana">Belum direviu</span>
+                    ) : (
+                      <>
+                        <span className="rvk-angka-pihak">
+                          <span>Walidata <b>{c.walidata}/{JUMLAH}</b></span>
+                          <span>BPS <b>{c.bps}/{JUMLAH}</b></span>
+                        </span>
+                        <Batang persen={(c.sudah / c.direviu) * 100} label={`${c.sudah} dari ${c.direviu} indikator sudah ditindaklanjuti`} />
+                        <span className="rvk-angka-tl">Ditindaklanjuti {c.sudah}/{c.direviu}</span>
+                      </>
+                    )}
+                  </span>
                   <ArrowRight size={16} className="rvu-kartu-panah" aria-hidden="true" />
                 </button>
               </li>
-            );
-          })}
-        </ul>
-      )}
+            ))}
+          </ul>
+        )}
+      </div>
 
       {item && (
-        <Modal isOpen onClose={tutup} title={form ? 'Isi Reviu Pembinaan' : 'Detail Reviu Pembinaan'} className="rvu-modal">
+        <Modal isOpen onClose={tutup} title={`Reviu ${item.judul}`} className="rvu-modal rvk-modal">
           <div className="rvu-konteks">
-            <p className="rwy-judul">{item.topik}</p>
-            <p className="rwy-sub">{item.opdNama} · dibina {formatDateIndo(tanggalKegiatan(item))}</p>
+            <p className="rvk-sub">{item.opdNama} · tahun data {item.tahun} · <b>reviu {tahun}</b></p>
+            <p className="rvk-sub">
+              Walidata {cItem.walidata}/{JUMLAH} · BPS {cItem.bps}/{JUMLAH} · ditindaklanjuti {cItem.sudah}/{cItem.direviu}
+            </p>
           </div>
 
-          {!isi ? (
-            <p className="rvu-kosong">Pembinaan ini belum direviu. Admin BPS akan mengisinya setelah memeriksa pemenuhan indikator di OPD.</p>
-          ) : (
-            <>
-              <div className="rvu-meta">
-                {form ? (
-                  <label className="rvu-meta-tgl">
-                    <span className="form-label">Tanggal reviu</span>
-                    <input type="date" className="form-input" required value={form.tanggalReviu}
-                      onChange={(e) => setForm({ ...form, tanggalReviu: e.target.value })} />
-                  </label>
-                ) : (
-                  <span className="rwy-sub">Direviu {formatDateIndo(isi.tanggalReviu)}</span>
-                )}
-                <span className="rvu-kartu-angka">Indikator terpenuhi {h.indOk}/{h.ind}</span>
-              </div>
-
-              <ol className="rvu-tahap" role="tablist" aria-label="Bagian reviu">
-                {TAB.map((t, i) => (
-                  <li key={t.id}>
-                    <button type="button" role="tab" aria-selected={tab === t.id}
-                      className={`rvu-tahap-btn${tab === t.id ? ' aktif' : ''}`} onClick={() => setTab(t.id)}>
-                      <span className="rvu-tahap-no" aria-hidden="true">{i + 1}</span>
-                      <span className="rvu-tahap-teks">
-                        <span className="rvu-tahap-judul">{t.judul}</span>
-                        <span className="rvu-tahap-angka">{angkaTab[t.id]}</span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ol>
-
-              <div className="rvu-isi-tab" role="tabpanel">
-                {tab === 'indikator' && (
-                  <>
-                    <p className="rvu-panduan">Periksa setiap indikator. Lampirkan <strong>Bukti Dukung</strong> untuk indikator yang sudah terpenuhi.</p>
-                    {isi.indikator.length === 0 && <p className="rvu-tanpa">Belum ada indikator.</p>}
-                    <ol className="rvu-rek-daftar">
-                      {isi.indikator.map((ind, i) => {
-                        const kelas = kelasIndikator(ind, isi.rekomendasi);
-                        const adaRek = isi.rekomendasi.some((r) => r.indikatorId === ind.id);
-                        const ubah = (p) => ubahButir('indikator', ind.id, p);
-                        return (
-                          <li key={ind.id} className={`rvu-rek-isi ${kelas}`}>
-                            <div className="rvu-rek-kepala">
-                              <span className="rvu-nomor" aria-hidden="true">
-                                {terpenuhiAkhir(ind, isi.rekomendasi) ? <Check size={13} strokeWidth={3} /> : ind.terpenuhi === 'tidak' ? <X size={13} strokeWidth={3} /> : i + 1}
-                              </span>
-                              {form ? (
-                                <textarea className="form-input rvu-nama" rows={2} aria-label={`Indikator ${i + 1}`} value={ind.nama} required
-                                  placeholder="Tulis indikator" onChange={(e) => ubah({ nama: e.target.value })} />
-                              ) : (
-                                <p className="rvu-rek-teks">{ind.nama}</p>
-                              )}
-                              {form ? (
-                                <button type="button" className="rvu-ikon" onClick={() => hapusButir('indikator', ind.id)} aria-label={`Hapus indikator ${i + 1}`}>
-                                  <Trash2 size={15} aria-hidden="true" />
-                                </button>
-                              ) : (
-                                <span className={`rvu-chip ${kelas} terpilih`}>{labelIndikator(ind, isi.rekomendasi)}</span>
-                              )}
-                            </div>
-                            {form ? (
-                              <>
-                                <Pilihan nama={`ind-${ind.id}`} legenda="Hasil pemeriksaan" nilai={ind.terpenuhi} ubah={(v) => ubah({ terpenuhi: v })}
-                                  opsi={[['ya', 'Terpenuhi', 'rvu-terima'], ['tidak', 'Belum terpenuhi', 'rvu-ulang']]} />
-                                <div>
-                                  <label className="form-label" htmlFor={`cat-${ind.id}`}>Catatan</label>
-                                  <textarea id={`cat-${ind.id}`} className="form-input" rows={2} value={ind.catatan}
-                                    onChange={(e) => ubah({ catatan: e.target.value })} />
-                                </div>
-                                <BuktiIsi r={ind} label="Bukti Dukung" ubah={ubah} unggah={unggah} mengunggah={mengunggah} />
-                                {ind.terpenuhi === 'tidak' && !adaRek && (
-                                  <button type="button" className="btn btn-secondary rvu-buat-rek" onClick={() => buatRekomendasi(ind)}>
-                                    <Plus size={14} aria-hidden="true" /> Buat rekomendasi untuk indikator ini
-                                  </button>
-                                )}
-                              </>
-                            ) : (
-                              <>
-                                {ind.catatan && <p className="rvu-catatan">{ind.catatan}</p>}
-                                <BuktiLihat r={ind} buka={bukaBukti} label="Bukti Dukung" />
-                              </>
-                            )}
-                          </li>
-                        );
-                      })}
-                    </ol>
-                    {form && (
-                      <button type="button" className="btn btn-secondary rvu-tambah" onClick={() => tambahButir('indikator', indikatorKosong())}>
-                        <Plus size={15} aria-hidden="true" /> Tambah indikator
-                      </button>
-                    )}
-                  </>
-                )}
-
-                {tab === 'tindak' && (
-                  <>
-                    <p className="rvu-panduan">Rekomendasi BPS untuk indikator yang belum terpenuhi, dan apa yang sudah dikerjakan OPD. Lampirkan <strong>Bukti Perbaikan</strong> dari OPD.</p>
-                    {isi.rekomendasi.length === 0 && (
-                      <p className="rvu-tanpa">Belum ada rekomendasi.{form ? ' Tandai indikator "Belum terpenuhi" di bagian 1 lalu buat rekomendasinya, atau tambah di bawah.' : ''}</p>
-                    )}
-                    <ol className="rvu-rek-daftar">
-                      {isi.rekomendasi.map((r, i) => {
-                        const pos = posisi(r);
-                        const ubah = (p) => ubahButir('rekomendasi', r.id, p);
-                        return (
-                          <li key={r.id} className={`rvu-rek-isi rvu-${pos.kunci}`}>
-                            <div className="rvu-rek-kepala">
-                              <span className="rvu-nomor">{i + 1}</span>
-                              {form ? <span className="form-label rvu-rek-label">Rekomendasi</span> : <p className="rvu-rek-teks">{r.teks}</p>}
-                              {form ? (
-                                <button type="button" className="rvu-ikon" onClick={() => hapusButir('rekomendasi', r.id)} aria-label={`Hapus rekomendasi ${i + 1}`}>
-                                  <Trash2 size={15} aria-hidden="true" />
-                                </button>
-                              ) : (
-                                <span className={`rvu-chip rvu-${pos.kunci} terpilih`}>{pos.label}</span>
-                              )}
-                            </div>
-                            {form ? (
-                              <>
-                                <textarea className="form-input" rows={2} required aria-label={`Rekomendasi ${i + 1}`} value={r.teks}
-                                  placeholder="Contoh: Susun metadata kegiatan statistik" onChange={(e) => ubah({ teks: e.target.value })} />
-                                <div>
-                                  <label className="form-label" htmlFor={`ind-${r.id}`}>Indikator terkait</label>
-                                  <select id={`ind-${r.id}`} className="form-select" value={r.indikatorId} onChange={(e) => ubah({ indikatorId: e.target.value })}>
-                                    <option value="">Tidak terkait indikator tertentu</option>
-                                    {form.indikator.map((x, j) => <option key={x.id} value={x.id}>{j + 1}. {x.nama || '(belum diisi)'}</option>)}
-                                  </select>
-                                </div>
-                                <div className="rvu-dua rvu-dua-lebar">
-                                  <div>
-                                    <label className="form-label" htmlFor={`tl-${r.id}`}>Tindak lanjut OPD</label>
-                                    <textarea id={`tl-${r.id}`} className="form-input" rows={3} value={r.tindakLanjut}
-                                      placeholder="Kosongkan bila OPD belum menindaklanjuti" onChange={(e) => ubah({ tindakLanjut: e.target.value })} />
-                                  </div>
-                                  <div>
-                                    <label className="form-label" htmlFor={`tgl-${r.id}`}>Tanggal tindak lanjut</label>
-                                    <input id={`tgl-${r.id}`} type="date" className="form-input" value={r.tanggalTindakLanjut}
-                                      onChange={(e) => ubah({ tanggalTindakLanjut: e.target.value })} />
-                                  </div>
-                                </div>
-                                <BuktiIsi r={r} label="Bukti Perbaikan" ubah={ubah} unggah={unggah} mengunggah={mengunggah} />
-                              </>
-                            ) : (
-                              <>
-                                {namaIndikator(r.indikatorId) && <p className="rvu-terkait">Indikator: {namaIndikator(r.indikatorId)}</p>}
-                                <div className="rvu-blok">
-                                  <span>Tindak lanjut OPD{r.tanggalTindakLanjut ? ` · ${formatDateIndo(r.tanggalTindakLanjut)}` : ''}</span>
-                                  <p>{r.tindakLanjut || 'OPD belum menindaklanjuti rekomendasi ini.'}</p>
-                                </div>
-                                <BuktiLihat r={r} buka={bukaBukti} label="Bukti Perbaikan" />
-                              </>
-                            )}
-                          </li>
-                        );
-                      })}
-                    </ol>
-                    {form && (
-                      <button type="button" className="btn btn-secondary rvu-tambah" onClick={() => tambahButir('rekomendasi', rekomendasiKosong())}>
-                        <Plus size={15} aria-hidden="true" /> Tambah rekomendasi
-                      </button>
-                    )}
-                  </>
-                )}
-
-                {tab === 'verifikasi' && (
-                  <>
-                    <p className="rvu-panduan">BPS memeriksa Bukti Perbaikan dari OPD. Perbaikan yang diterima membuat indikatornya dihitung terpenuhi.</p>
-                    {isi.rekomendasi.length === 0 && <p className="rvu-tanpa">Belum ada perbaikan yang perlu diverifikasi.</p>}
-                    <ol className="rvu-rek-daftar">
-                      {isi.rekomendasi.map((r, i) => {
-                        const pos = posisi(r);
-                        const ubah = (p) => ubahButir('rekomendasi', r.id, p);
-                        return (
-                          <li key={r.id} className={`rvu-rek-isi rvu-${pos.kunci}`}>
-                            <div className="rvu-rek-kepala">
-                              <span className="rvu-nomor">{i + 1}</span>
-                              <p className="rvu-rek-teks">{r.teks || '(rekomendasi belum diisi)'}</p>
-                              <span className={`rvu-chip rvu-${pos.kunci} terpilih`}>{pos.label}</span>
-                            </div>
-                            {!r.tindakLanjut ? (
-                              <p className="rvu-tanpa">Belum bisa diverifikasi karena OPD belum menindaklanjuti.{form ? ' Isi tindak lanjutnya di bagian 2.' : ''}</p>
-                            ) : (
-                              <>
-                                <div className="rvu-blok">
-                                  <span>Tindak lanjut OPD</span>
-                                  <p>{r.tindakLanjut}</p>
-                                </div>
-                                <BuktiLihat r={r} buka={bukaBukti} label="Bukti Perbaikan" />
-                                {form ? (
-                                  <>
-                                    <Pilihan nama={`ver-${r.id}`} legenda="Hasil verifikasi" nilai={r.verifikasi}
-                                      ubah={(v) => ubah({ verifikasi: v, tanggalVerifikasi: v === 'menunggu' ? '' : (r.tanggalVerifikasi || hariIni()) })}
-                                      opsi={[['menunggu', 'Belum diperiksa', 'rvu-tunggu'], ['diterima', 'Diterima', 'rvu-terima'], ['perbaikan', 'Perlu perbaikan lagi', 'rvu-ulang']]} />
-                                    {r.verifikasi !== 'menunggu' && (
-                                      <div className="rvu-dua rvu-dua-lebar">
-                                        <div>
-                                          <label className="form-label" htmlFor={`cv-${r.id}`}>Catatan verifikasi</label>
-                                          <textarea id={`cv-${r.id}`} className="form-input" rows={2} value={r.catatanVerifikasi}
-                                            onChange={(e) => ubah({ catatanVerifikasi: e.target.value })} />
-                                        </div>
-                                        <div>
-                                          <label className="form-label" htmlFor={`tv-${r.id}`}>Tanggal verifikasi</label>
-                                          <input id={`tv-${r.id}`} type="date" className="form-input" value={r.tanggalVerifikasi}
-                                            onChange={(e) => ubah({ tanggalVerifikasi: e.target.value })} />
-                                        </div>
-                                      </div>
-                                    )}
-                                  </>
-                                ) : r.verifikasi !== 'menunggu' && (
-                                  <div className={`rvu-blok rvu-blok-ver rvu-${pos.kunci}`}>
-                                    <span>Hasil verifikasi{r.tanggalVerifikasi ? ` · ${formatDateIndo(r.tanggalVerifikasi)}` : ''}</span>
-                                    <p>{r.catatanVerifikasi || pos.label}</p>
-                                  </div>
-                                )}
-                              </>
-                            )}
-                          </li>
-                        );
-                      })}
-                    </ol>
-                    {form ? (
-                      <div className="form-group">
-                        <label className="form-label" htmlFor="rvu-kesimpulan">Kesimpulan reviu <span className="rvu-opsional">(opsional)</span></label>
-                        <textarea id="rvu-kesimpulan" className="form-input" rows={3} value={form.kesimpulan}
-                          onChange={(e) => setForm({ ...form, kesimpulan: e.target.value })} />
-                      </div>
-                    ) : isi.kesimpulan && (
-                      <div className="rvu-kesimpulan"><span>Kesimpulan</span><p>{isi.kesimpulan}</p></div>
-                    )}
-                  </>
-                )}
-              </div>
-
-              {form ? (
-                <div className="rvu-aksi">
-                  <button type="button" className="btn btn-secondary" onClick={() => (dataItem ? setForm(null) : tutup())} disabled={menyimpan}>Batal</button>
-                  <button type="button" className="btn btn-primary" onClick={simpan} disabled={menyimpan || Boolean(mengunggah)}>
-                    {menyimpan ? 'Menyimpan…' : 'Simpan reviu'}
+          <ol className="rvu-tahap rvk-domain" role="tablist" aria-label="Aspek reviu">
+            {DOMAIN_REVIU.map((d) => {
+              const c = hitung(peta, item.id, tahun, d.indikator);
+              return (
+                <li key={d.id}>
+                  <button type="button" role="tab" aria-selected={domain === d.id}
+                    className={`rvu-tahap-btn${domain === d.id ? ' aktif' : ''}`} onClick={() => setDomain(d.id)}>
+                    <span className="rvu-tahap-teks">
+                      <span className="rvu-tahap-judul">{d.nama}</span>
+                      <span className="rvu-tahap-angka">{c.direviu}/{d.indikator.length} direviu</span>
+                    </span>
                   </button>
-                </div>
-              ) : bolehIsi && (
-                <div className="rvu-aksi">
-                  <button type="button" className="btn btn-secondary rvu-hapus" onClick={hapus} disabled={menyimpan}>
-                    <Trash2 size={15} aria-hidden="true" /> Hapus reviu
-                  </button>
-                  <button type="button" className="btn btn-primary" onClick={mulaiUbah}>
-                    <Pencil size={15} aria-hidden="true" /> Ubah reviu
-                  </button>
-                </div>
-              )}
-            </>
-          )}
+                </li>
+              );
+            })}
+          </ol>
+
+          <ol className="rvk-indikator" role="tabpanel" aria-label={domainAktif.nama}>
+            {domainAktif.indikator.map((ind) => {
+              const r = peta.get(kunci(item.id, tahun, ind.kode));
+              return (
+                <li key={ind.kode} className="rvk-ind">
+                  <div className="rvk-ind-kepala">
+                    <span className="rvu-nomor" aria-hidden="true">{NOMOR[ind.kode]}</span>
+                    <p>{ind.nama}</p>
+                  </div>
+                  <div className="rvk-pihak-baris">
+                    {PIHAK_REVIU.map((ph) => (
+                      <KolomPihak key={ph.id} pihak={ph} data={r?.[ph.id]}
+                        bolehIsi={PENGISI[ph.id].includes(peran)}
+                        sibuk={sibuk === `${ind.kode}|${ph.id}`}
+                        labelSibuk={labelSibuk}
+                        onKirim={(f, c) => kirim(ind.kode, ph.id, f, c)}
+                        onHapus={() => hapus(ind.kode, ph.id)}
+                        onBuka={() => bukaBerkas(ind.kode, ph.id)} />
+                    ))}
+                  </div>
+                  <TindakLanjut r={r} bolehIsi={pemilik} namaOpd={item.opdNama} sibuk={sibuk === `${ind.kode}|tl`}
+                    onSimpan={(draf) => simpanTl(ind.kode, draf)} />
+                </li>
+              );
+            })}
+          </ol>
         </Modal>
       )}
     </div>

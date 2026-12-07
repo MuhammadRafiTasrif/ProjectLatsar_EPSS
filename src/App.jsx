@@ -452,8 +452,7 @@ export default function App() {
 
           {activeTab === 'reviu' && (
             <Reviu
-              pembinaanList={pembinaanList}
-              opdList={opdList}
+              komprominList={komprominList}
               currentRole={currentRole}
               currentUser={currentUser}
             />
