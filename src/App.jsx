@@ -393,6 +393,7 @@ export default function App() {
           onLogout={handleLogout}
           onGantiSandi={currentUser?.id && !pratinjau ? () => setGantiSandiBuka(true) : null}
           akunBps={akunBps}
+          onBukaTab={handleNav}
         />
 
         <main className="page-wrapper">

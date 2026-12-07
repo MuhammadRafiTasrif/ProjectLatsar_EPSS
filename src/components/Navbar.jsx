@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Sun, Moon, Shield, Menu, LogOut, Check, ChevronDown, Sparkles, KeyRound } from 'lucide-react';
+import NotifikasiLonceng from './NotifikasiLonceng';
 
 const THEMES = [
   { id: 'light', name: 'Mode Oranye (Default)', shortName: 'Oranye', icon: Sun, color: '#f79039' },
@@ -23,7 +24,7 @@ function useTutupLuar(buka, setBuka) {
 
 const inisial = (nama = '') => nama.replace(/^Operator\s+/i, '').split(/\s+/).filter(Boolean).slice(0, 2).map((k) => k[0]).join('').toUpperCase() || 'SP';
 
-export default function Navbar({ theme = 'light', setTheme, currentRole, setRole, roles, onMenuToggle, currentUser, onLogout, onGantiSandi, akunBps }) {
+export default function Navbar({ theme = 'light', setTheme, currentRole, setRole, roles, onMenuToggle, currentUser, onLogout, onGantiSandi, akunBps, onBukaTab }) {
   const [menuTema, setMenuTema] = useState(false);
   const [menuProfil, setMenuProfil] = useState(false);
   const refTema = useTutupLuar(menuTema, setMenuTema);
@@ -67,6 +68,8 @@ export default function Navbar({ theme = 'light', setTheme, currentRole, setRole
             </select>
           </div>
         )}
+
+        {currentUser?.id && <NotifikasiLonceng key={currentUser.id} onBuka={onBukaTab} />}
 
         <div className="nb-menu-wrap" ref={refTema}>
           <button type="button" className="btn btn-secondary nb-tombol" onClick={() => setMenuTema((b) => !b)}
