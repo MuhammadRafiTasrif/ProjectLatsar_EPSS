@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { ArrowRight } from 'lucide-react';
 
-// Sambutan sekali setelah operator OPD atau admin login. Tutup otomatis, atau lewat tombol / Esc.
+// Sambutan sekali setelah akun login (operator OPD, admin, dan akun BPS lain). Tutup otomatis, atau lewat tombol / Esc.
 export default function Sapaan({ nama, instansi, admin = false, onSelesai }) {
   const tombolRef = useRef(null);
   const namaTampil = (nama || '').trim() || (admin ? 'Admin' : 'Operator OPD');

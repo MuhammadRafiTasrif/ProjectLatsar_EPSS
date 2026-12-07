@@ -5,6 +5,8 @@ const KELOMPOK = [
   { id: 'opd', label: 'OPD' },
   { id: 'stakeholder', label: 'Stakeholder' }
 ];
+// Tabel dimulai dari tahun data 2024.
+const TAHUN_AWAL = 2024;
 const jenisDari = (o) => (o?.jenis === 'stakeholder' ? 'stakeholder' : 'opd');
 const terbit = (k) => k.statusVerifikasi === 'Terverifikasi' || k.publikasiData === 'Telah Terverifikasi';
 
@@ -18,7 +20,7 @@ export default function TabelTerbitKompromin({ komprominList = [], opdList = [] 
     const sekarang = new Date().getFullYear();
     const thData = daftar.map((k) => Number(k.tahun));
     const akhir = Math.max(sekarang, ...thData);
-    const awal = Math.max(Math.min(akhir - 4, ...thData), akhir - 9);
+    const awal = TAHUN_AWAL;
     const p = new Map();
     daftar.forEach((k) => {
       const kunci = `${k.opdId}|${k.tahun}`;
