@@ -151,7 +151,8 @@ export async function fetchKomprominFromSupabase() {
         coverUrl: k.cover_url || '',
         coverFileName: k.cover_file_name || '',
         fileUrl: k.file_url || '',
-        fileName: k.file_name || ''
+        fileName: k.file_name || '',
+        dibinaBps: Boolean(k.dibina_bps)
       };
     });
   } catch (err) {
@@ -177,6 +178,8 @@ export async function upsertKomprominToSupabase(k) {
       file_url: k.fileUrl || k.file_url || '',
       file_name: k.fileName || k.file_name || ''
     };
+    // Data lama di localStorage belum punya tanda ini; jangan timpa nilai di database.
+    if (typeof k.dibinaBps === 'boolean') payload.dibina_bps = k.dibinaBps;
     const { data, error } = await supabase.from('kompromin').upsert(payload).select();
     if (error) {
       console.error('Supabase upsert kompromin gagal:', error);

@@ -92,6 +92,7 @@ CREATE TABLE kompromin (
     cover_file_name TEXT,
     file_url TEXT,
     file_name TEXT,
+    dibina_bps BOOLEAN NOT NULL DEFAULT false,
     created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now())
 );
 

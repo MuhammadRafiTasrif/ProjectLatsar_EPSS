@@ -76,9 +76,10 @@ async function sasaran(body) {
   const tahun = Number(body.tahun);
   const indikator = teks(body.indikator, 32);
   if (!KODE_INDIKATOR.has(indikator)) throw new GalatApi(422, 'Indikator tidak dikenal.');
-  const k = cek(await db().from('kompromin').select('id, opd_id, tahun, status_verifikasi').eq('id', komprominId).maybeSingle());
+  const k = cek(await db().from('kompromin').select('id, opd_id, tahun, status_verifikasi, dibina_bps').eq('id', komprominId).maybeSingle());
   if (!k) throw new GalatApi(404, 'Kompromin tidak ditemukan.');
   if (k.status_verifikasi !== 'Terverifikasi') throw new GalatApi(422, 'Reviu hanya untuk Kompromin yang sudah terbit.');
+  if (!k.dibina_bps) throw new GalatApi(422, 'Reviu hanya untuk Kompromin yang dibina BPS.');
   const tahunIni = new Date().getFullYear();
   if (!Number.isInteger(tahun) || tahun < tahunAwalReviu(k.tahun, tahunIni) || tahun > tahunIni) {
     throw new GalatApi(422, 'Tahun reviu tidak valid untuk Kompromin ini.');
