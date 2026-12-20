@@ -234,6 +234,8 @@ function tebakWaktuDiKolom(g, bw, catatan) {
   };
   let subtotalTriwulan = false;
   let totalTahun = false;
+  // Kolom ringkasan berjudul "Rata-rata" (tabel harga) berarti nilai ringkasnya rata-rata.
+  const ringkasRata = periode.some((p) => p.token?.jenis === 'total' && POLA_RATA.test(p.teks));
   periode.forEach((p) => {
     if (p.token?.jenis === jenisUtama) return;
     if (!p.token && !p.teks) return;
@@ -316,7 +318,7 @@ function tebakWaktuDiKolom(g, bw, catatan) {
   const variabel = [];
   let kelompok = '';
   let totalVariabel = false;
-  let agregasi = 'jumlah';
+  let agregasi = ringkasRata ? 'rata' : 'jumlah';
   let lewatTotal = 0;
   for (const [i, b] of baris.entries()) {
     const label = b.unik.join(' - ');
@@ -419,7 +421,8 @@ function tebakWaktuDiBaris(g, kw, catatan) {
   const isiWaktu = g.slice(rPertama).map((row) => row.slice(0, Math.max(cW + 1, 2)).map(teksSel).join(' '));
   const subtotalTriwulan = isiWaktu.some((t) => /\b(tw|triwulan)\b/i.test(t));
   const totalTahun = isiWaktu.some((t) => POLA_TOTAL.test(t.trim()));
-  const tahunBeda = new Set(g.slice(rPertama).map((row) => row.find((v) => tokenWaktu(v)?.jenis === 'tahun')).filter(Boolean));
+  // Tahun hanya dicari di kolom sebelum kolom bulan; angka isian seperti 2048 bukan tahun.
+  const tahunBeda = new Set(g.slice(rPertama).map((row) => row.slice(0, cW).find((v) => tokenWaktu(v)?.jenis === 'tahun')).filter(Boolean));
   if (tahunBeda.size > 1) catatan.push(`File berisi data ${[...tahunBeda].join(', ')}. Template memakai satu tahun per file.`);
   if (kolom.length - variabel.length) catatan.push('Kolom jumlah atau total dilewati; total dihitung otomatis oleh template.');
 

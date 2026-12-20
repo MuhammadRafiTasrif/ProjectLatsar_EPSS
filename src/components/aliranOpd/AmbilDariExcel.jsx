@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FileSpreadsheet, Loader2 } from 'lucide-react';
+import { Download, FileSpreadsheet, Loader2 } from 'lucide-react';
 import { gridDariWorksheet, tebakTemplate } from '../../utils/tebakTemplateExcel';
 
 const UKURAN_MAKS = 15 * 1024 * 1024;
@@ -63,6 +63,9 @@ export default function AmbilDariExcel({ onTerapkan }) {
           <p className="adopd-teks-redup">
             Pilih file Excel yang sudah dipakai OPD. Kolom atau variabelnya langsung diisikan ke form ini, lalu Anda periksa sebelum menyimpan.
           </p>
+          <a className="adopd-ambil-contoh" href="/contoh/Contoh-Template-Aliran-Data.xlsx" download>
+            <Download size={13} aria-hidden="true" /> Unduh contoh Excel (8 bentuk tabel)
+          </a>
         </div>
         <label className={`btn btn-secondary adopd-btn-kecil adopd-ambil-tombol${membaca ? ' sibuk' : ''}`}>
           {membaca ? <Loader2 size={14} className="kompromin-spin" aria-hidden="true" /> : <FileSpreadsheet size={14} aria-hidden="true" />}

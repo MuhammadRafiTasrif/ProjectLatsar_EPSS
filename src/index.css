@@ -2988,6 +2988,18 @@ input:checked + .slider:before {
 .adopd-ambil-kepala > div { flex: 1 1 260px; min-width: 0; }
 .adopd-ambil-kepala h4 { margin: 0 0 2px; font-size: 0.9rem; font-weight: 700; color: var(--text-main); }
 .adopd-ambil-kepala p { margin: 0; font-size: 0.82rem; }
+.adopd-ambil-contoh {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-main);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.adopd-ambil-contoh:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 2px; }
 .adopd-ambil-tombol { position: relative; flex-shrink: 0; cursor: pointer; }
 .adopd-ambil-tombol.sibuk { cursor: progress; opacity: 0.75; }
 .adopd-ambil-tombol input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: inherit; }
