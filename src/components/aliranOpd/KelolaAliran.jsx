@@ -5,6 +5,7 @@ import { api } from '../../services/aliranOpdApi';
 import { Galat, Kosong, Memuat, useMuat } from './Bersama';
 import EditorMatriks, { matriksAwal, matriksKeServer } from './EditorMatriks';
 import PratinjauExcel from './PratinjauExcel';
+import AmbilDariExcel from './AmbilDariExcel';
 
 const TIPE = [
   { id: 'teks', label: 'Teks' },
@@ -215,11 +216,26 @@ function EditorAliran({ aliran, referensi, onTutup, onTersimpan }) {
 
   const numerik = (t) => ['angka', 'bulat', 'persen'].includes(t);
 
+  // Hasil tebakan dari file Excel menggantikan rancangan; instansi dan status yang sudah dipilih tetap.
+  const terapkanExcel = (h) => {
+    setForm((f) => ({ ...f, kode: h.kode, nama: h.nama, bentuk: h.bentuk, periode: h.periode }));
+    if (h.bentuk === 'matriks') {
+      setMatriks(matriksAwal(h.matriks));
+    } else {
+      setKolom(h.kolom.map((k) => ({
+        ...kolomBaru(), kode: k.kode, label: k.label, tipe: k.tipe, opsiTeks: k.opsi.join('\n'),
+        contoh: k.contoh, dijumlah: k.dijumlah, _kodeManual: true
+      })));
+    }
+    setGalat(null);
+  };
+
   return (
     <Modal isOpen onClose={proses ? undefined : onTutup} title={aliran ? `Ubah ${aliran.nama}` : 'Tambah Template'} className="adopd-modal-lebar adopd-modal-penuh">
       <form onSubmit={simpan} noValidate>
         <div className="adopd-rancang">
         <div className="adopd-rancang-isi">
+        {!aliran && <AmbilDariExcel onTerapkan={terapkanExcel} />}
         <fieldset className="adopd-fieldset">
           <legend>Identitas</legend>
           <div className="adopd-form-grid">
