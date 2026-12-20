@@ -67,7 +67,8 @@ export default function Kompromin({
     coverUrl: '',
     coverFileName: '',
     fileUrl: '',
-    fileName: ''
+    fileName: '',
+    dibinaBps: false
   });
 
   const resetForm = () => {
@@ -81,7 +82,8 @@ export default function Kompromin({
       coverUrl: '',
       coverFileName: '',
       fileUrl: '',
-      fileName: ''
+      fileName: '',
+      dibinaBps: false
     });
     setEditingItem(null);
     setIsExtractingCover(false);
@@ -110,7 +112,8 @@ export default function Kompromin({
       coverUrl: item.coverUrl || DEFAULT_FALLBACK_COVER,
       coverFileName: item.coverFileName || '',
       fileUrl: item.fileUrl || '/docs/kompromin_publikasi.pdf',
-      fileName: item.fileName || 'kompromin_publikasi.pdf'
+      fileName: item.fileName || 'kompromin_publikasi.pdf',
+      dibinaBps: Boolean(item.dibinaBps)
     });
     setIsExtractingCover(false);
     setCoverStatus({ type: 'idle', message: '' });
@@ -261,7 +264,8 @@ export default function Kompromin({
           coverUrl: resolvedCoverUrl,
           coverFileName: resolvedCoverFileName,
           fileUrl: resolvedFileUrl,
-          fileName: resolvedFileName
+          fileName: resolvedFileName,
+          dibinaBps: formData.dibinaBps
         };
 
         const res = await upsertKomprominToSupabase(updatedEntry);
@@ -295,7 +299,8 @@ export default function Kompromin({
           coverUrl: resolvedCoverUrl,
           coverFileName: resolvedCoverFileName,
           fileUrl: resolvedFileUrl,
-          fileName: resolvedFileName
+          fileName: resolvedFileName,
+          dibinaBps: formData.dibinaBps
         };
 
         const res = await upsertKomprominToSupabase(newEntry);
@@ -485,6 +490,9 @@ export default function Kompromin({
                   <span style={{ fontSize: '0.82rem', color: 'var(--primary-hover)', fontWeight: 700, display: 'block', marginTop: '3px' }}>
                     {item.opdNama}
                   </span>
+                  {isBpsUser && item.dibinaBps && (
+                    <span className="kmp-binaan">Dibina BPS · masuk reviu</span>
+                  )}
                 </div>
 
                 <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: '1.45', flex: 1, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
@@ -679,6 +687,22 @@ export default function Kompromin({
               <option value="Dalam Review">Tinjau BPS dulu</option>
             </select>
           </div>
+
+          <label className="kmp-centang">
+            <input
+              type="checkbox"
+              name="dibinaBps"
+              checked={formData.dibinaBps}
+              onChange={(e) => setFormData({ ...formData, dibinaBps: e.target.checked })}
+              aria-describedby={`${formId}-dibina-hint`}
+            />
+            <span>
+              <span className="kmp-centang-label">Penyusunannya dibina BPS</span>
+              <span id={`${formId}-dibina-hint`} className="form-hint">
+                Hanya Kompromin binaan BPS yang direviu setiap tahun. Tanda ini tidak terlihat oleh pengunjung umum.
+              </span>
+            </span>
+          </label>
 
           <div className="form-group">
             <label className="form-label" htmlFor={`${formId}-ringkasan`}>

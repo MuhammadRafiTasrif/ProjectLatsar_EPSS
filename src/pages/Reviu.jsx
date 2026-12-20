@@ -20,6 +20,8 @@ const MAKS_UNGGAH = 10 * 1024 * 1024;
 const PERAN_OPD = ['role-produsen-opd', 'role-walidata-opd'];
 const NOMOR = Object.fromEntries(SEMUA_INDIKATOR.map((i, n) => [i.kode, n + 1]));
 const terbit = (k) => k.statusVerifikasi === 'Terverifikasi' || k.publikasiData === 'Telah Terverifikasi';
+// Hanya Kompromin binaan BPS yang direviu; aturan yang sama dijaga di api/reviu-kompromin.js.
+const wajibReviu = (k) => terbit(k) && k.dibinaBps;
 const kunci = (komprominId, tahun, indikator) => `${komprominId}|${tahun}|${indikator}`;
 
 const SARING = [
@@ -178,7 +180,7 @@ export default function Reviu({ komprominList = [], currentRole, currentUser }) 
   }, []);
 
   const semua = useMemo(() => komprominList
-    .filter(terbit)
+    .filter(wajibReviu)
     .filter((k) => !hanyaMilikSendiri || (currentUser?.opdId && k.opdId === currentUser.opdId)), [komprominList, hanyaMilikSendiri, currentUser]);
 
   const pilihanTahun = useMemo(() => {
@@ -272,7 +274,7 @@ export default function Reviu({ komprominList = [], currentRole, currentUser }) 
       <div className="riwayat-header-banner">
         <div className="riwayat-header-title">
           <h2>Reviu Kompromin</h2>
-          <p>Setiap Kompromin yang terbit direviu setiap tahun oleh Walidata dan Tim Statistik Sektoral BPS, lalu ditindaklanjuti OPD.</p>
+          <p>Setiap Kompromin binaan BPS yang sudah terbit direviu setiap tahun oleh Walidata dan Tim Statistik Sektoral BPS, lalu ditindaklanjuti OPD.</p>
         </div>
       </div>
 
@@ -324,7 +326,7 @@ export default function Reviu({ komprominList = [], currentRole, currentUser }) 
         </div>
 
         {semua.length === 0 ? (
-          <p className="rvu-kosong">Belum ada Kompromin yang terbit. Reviu dimulai setelah Kompromin diverifikasi dan terbit.</p>
+          <p className="rvu-kosong">Belum ada Kompromin binaan BPS yang terbit. Kompromin masuk ke sini setelah terbit dan ditandai dibina BPS.</p>
         ) : tampil.length === 0 ? (
           <p className="rvu-kosong">Tidak ada Kompromin yang cocok dengan saringan ini.</p>
         ) : (
