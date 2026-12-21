@@ -10,6 +10,7 @@ import Reviu from './pages/Reviu';
 import Feedback from './pages/Feedback';
 import Kompromin from './pages/Kompromin';
 import AliranDataOpd from './pages/AliranDataOpd';
+import PertumbuhanEkonomi from './pages/PertumbuhanEkonomi';
 import KnowledgeBase from './pages/KnowledgeBase';
 import RoleManagement from './pages/RoleManagement';
 import Login from './pages/Login';
@@ -475,6 +476,10 @@ export default function App() {
 
           {activeTab === 'aliranExcel' && (
             <AliranDataOpd currentUser={currentUser} currentRole={currentRole} userList={userList} opdList={opdList} />
+          )}
+
+          {activeTab === 'pertumbuhanEkonomi' && (
+            <PertumbuhanEkonomi akunBps={akunBps && currentRole?.id !== 'role-publik'} />
           )}
 
           {activeTab === 'knowledgeBase' && (

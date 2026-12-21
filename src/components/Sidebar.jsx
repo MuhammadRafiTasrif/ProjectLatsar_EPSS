@@ -16,7 +16,8 @@ import {
   ChevronDown,
   LogOut,
   ClipboardCheck,
-  MessageSquareText
+  MessageSquareText,
+  TrendingUp
 } from 'lucide-react';
 
 export default function Sidebar({
@@ -46,6 +47,7 @@ export default function Sidebar({
     { id: 'kompromin', label: 'Publikasi Kompromin', icon: FileText },
     { id: 'reviu', label: 'Reviu Kompromin', icon: ClipboardCheck, induk: 'kompromin' },
     { id: 'aliranExcel', label: 'Aliran Data OPD', icon: FileSpreadsheet },
+    { id: 'pertumbuhanEkonomi', label: 'Pertumbuhan Ekonomi', icon: TrendingUp },
     { id: 'knowledgeBase', label: 'Knowledgebase', icon: BookOpen },
     { id: 'feedback', label: 'Feedback OPD', icon: MessageSquareText },
     { id: 'roleManagement', label: 'Manajemen Role & Pengguna', icon: ShieldCheck, perm: 'manageRoles', isSpecial: true }
