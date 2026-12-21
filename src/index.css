@@ -6287,6 +6287,10 @@ input:checked + .slider:before {
   color: var(--text-secondary);
 }
 
+.pe-laju {
+  white-space: nowrap;
+}
+
 .pe-petak-nilai {
   font-size: 1.45rem;
   font-weight: 700;
@@ -6496,7 +6500,7 @@ input:checked + .slider:before {
 .pe-batang-jalur {
   position: relative;
   height: 18px;
-  margin-right: 64px;
+  margin-right: 84px;
 }
 
 .pe-batang-isi {

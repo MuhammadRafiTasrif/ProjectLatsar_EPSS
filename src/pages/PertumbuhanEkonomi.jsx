@@ -60,10 +60,10 @@ function Kosong({ admin, onUnggah }) {
   );
 }
 
-function Petak({ label, nilai, ket, tanda }) {
+function Petak({ label, laju, nilai, ket, tanda }) {
   return (
     <div className="pe-petak">
-      <span className="pe-petak-label">{label}</span>
+      <span className="pe-petak-label">{label}{laju && <> <span className="pe-laju">({laju})</span></>}</span>
       <span className={`pe-petak-nilai${tanda < 0 ? ' pe-negatif' : ''}`}>{nilai}</span>
       <span className="pe-petak-ket">{ket}</span>
     </div>
@@ -179,9 +179,9 @@ export default function PertumbuhanEkonomi({ akunBps }) {
   // Pertumbuhan per sektor.
   const MODE_SEKTOR = {
     sumber: { label: 'Sumbangan ke pertumbuhan', fungsi: h.sumberYoy, akhiran: ' poin' },
-    yoy: { label: 'Dibanding tahun lalu', fungsi: h.yoy, akhiran: '%' },
-    ctoc: { label: 'Sejak awal tahun', fungsi: h.ctoc, akhiran: '%' },
-    qoq: { label: 'Dibanding triwulan lalu', fungsi: h.qoq, akhiran: '%' }
+    yoy: { label: 'Dibanding tahun lalu (y-on-y)', fungsi: h.yoy, akhiran: '%' },
+    ctoc: { label: 'Sejak awal tahun (c-to-c)', fungsi: h.ctoc, akhiran: '%' },
+    qoq: { label: 'Dibanding triwulan lalu (q-to-q)', fungsi: h.qoq, akhiran: '%' }
   };
   const ms = MODE_SEKTOR[modeSektor];
   const sektor = kategori.map((b) => ({
@@ -203,7 +203,7 @@ export default function PertumbuhanEkonomi({ akunBps }) {
 
       <section className="pe-panel pe-utama" aria-labelledby="pe-judul-utama">
         <div className="pe-utama-kiri">
-          <h3 id="pe-judul-utama" className="pe-label">Pertumbuhan ekonomi {label}</h3>
+          <h3 id="pe-judul-utama" className="pe-label">Pertumbuhan ekonomi {label} (y-on-y)</h3>
           <p className={`pe-hero${yoy < 0 ? ' pe-negatif' : ''}`}>
             {yoy == null ? '–' : (
               <>
@@ -219,9 +219,9 @@ export default function PertumbuhanEkonomi({ akunBps }) {
         <div className="pe-petak-daftar">
           <Petak label="Nilai ekonomi" nilai={formatRupiahJuta(h.adhb(P, j))}
             ket={`Nilai semua barang dan jasa yang dihasilkan selama ${label}, dengan harga saat itu.`} />
-          <Petak label={p.tw === 4 ? `Sepanjang tahun ${p.tahun}` : 'Sejak awal tahun'} nilai={formatBertanda(ctoc)} tanda={ctoc}
+          <Petak label={p.tw === 4 ? `Sepanjang tahun ${p.tahun}` : 'Sejak awal tahun'} laju="c-to-c" nilai={formatBertanda(ctoc)} tanda={ctoc}
             ket={p.tw === 4 ? `Pertumbuhan setahun penuh ${p.tahun} dibanding ${p.tahun - 1}.` : `${rentangBulan} ${p.tahun} dibanding ${rentangBulan} ${p.tahun - 1}.`} />
-          <Petak label="Dibanding triwulan lalu" nilai={formatBertanda(qoq)} tanda={qoq}
+          <Petak label="Dibanding triwulan lalu" laju="q-to-q" nilai={formatBertanda(qoq)} tanda={qoq}
             ket={`${label} dibanding ${labelSebelum}. Biasa naik turun karena musim panen dan hari raya.`} />
         </div>
       </section>
@@ -238,7 +238,7 @@ export default function PertumbuhanEkonomi({ akunBps }) {
             </p>
           </div>
           <div className="segmented-tabs pe-tab" role="tablist" aria-label="Satuan waktu grafik">
-            {[['triwulan', 'Per triwulan'], ['tahun', 'Per tahun']].map(([id, teks]) => (
+            {[['triwulan', 'Per triwulan (y-on-y)'], ['tahun', 'Per tahun']].map(([id, teks]) => (
               <button key={id} type="button" role="tab" aria-selected={modeTren === id}
                 className={`segmented-tab-btn ${modeTren === id ? 'active' : ''}`} onClick={() => setModeTren(id)}>{teks}</button>
             ))}
